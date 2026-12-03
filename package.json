@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "db:push": "set -a && . ./.env && supabase db push --db-url \"$SUPABASE_DB_URL\"",
     "db:new": "supabase migration new",
-    "db:status": "set -a && . ./.env && supabase migration list --db-url \"$SUPABASE_DB_URL\""
+    "db:status": "set -a && . ./.env && supabase migration list --db-url \"$SUPABASE_DB_URL\"",
+    "db:password": "bash scripts/set-db-password.sh"
   },
   "keywords": [],
   "author": "",
