@@ -8,7 +8,13 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return response; // pages show a clear config error instead
+  if (!url || !key) {
+    // Fail closed: never serve pages when sign-in can't be checked.
+    return new NextResponse("Swerve Studio is not configured: SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY are missing.", {
+      status: 503,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
 
   const supabase = createServerClient(url, key, {
     cookies: {
