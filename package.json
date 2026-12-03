@@ -1,22 +1,35 @@
 {
   "name": "swerve-studio",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "Swerve Studio: ingest, monitor and schedule content on Frequency",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
     "db:push": "set -a && . ./.env && supabase db push --db-url \"$SUPABASE_DB_URL\"",
     "db:new": "supabase migration new",
     "db:status": "set -a && . ./.env && supabase migration list --db-url \"$SUPABASE_DB_URL\"",
     "db:password": "bash scripts/set-db-password.sh",
     "import:mt": "node --env-file-if-exists=.env scripts/import-mt.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "private": "true",
+  "private": true,
   "devDependencies": {
-    "supabase": "^3.5.0"
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "supabase": "^3.5.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   }
 }

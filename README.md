@@ -2,6 +2,22 @@
 
 Ingest, monitor and schedule content on Frequency. Database: Supabase (Postgres).
 
+## Web app (Next.js)
+
+Read-only views of the database: titles, series, licensors and archived titles,
+with search, filters and detail pages.
+
+```bash
+npm run dev    # http://localhost:3000
+```
+
+Needs in `.env`: `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (Supabase dashboard →
+Project Settings → API Keys → Secret key). The key is only used on the server and
+never sent to the browser. There is no login yet, so only run it locally.
+
+This project uses Next.js 16 with Cache Components: pages that read data render
+those parts inside `<Suspense>`, and queries in `lib/queries.ts` always run per request.
+
 ## Database setup (one time)
 
 1. Create a project named `swerve-studio` at https://supabase.com and save the database password.
@@ -24,7 +40,7 @@ Ingest, monitor and schedule content on Frequency. Database: Supabase (Postgres)
 ## Importing from the Master Tracker
 
 ```bash
-npm run import:mt -- licensors   # then series, then titles
+npm run import:mt -- licensors   # then series, then titles, then renamed
 npm run import:mt -- titles --limit 5 --dry-run   # preview the SQL
 ```
 

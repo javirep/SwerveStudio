@@ -1,6 +1,26 @@
+# dependencies
 node_modules/
+
+# next.js
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# env files (never commit secrets; the example is fine)
 .env
 .env.*
 !.env.example
+
+# supabase cli
 supabase/.temp/
+
+# local reports from the one-time Master Tracker import
+reports/
+
+# misc
 .DS_Store
+*.pem
+npm-debug.log*
