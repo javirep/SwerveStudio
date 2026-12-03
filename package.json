@@ -8,7 +8,8 @@
     "db:push": "set -a && . ./.env && supabase db push --db-url \"$SUPABASE_DB_URL\"",
     "db:new": "supabase migration new",
     "db:status": "set -a && . ./.env && supabase migration list --db-url \"$SUPABASE_DB_URL\"",
-    "db:password": "bash scripts/set-db-password.sh"
+    "db:password": "bash scripts/set-db-password.sh",
+    "import:mt": "node --env-file-if-exists=.env scripts/import-mt.mjs"
   },
   "keywords": [],
   "author": "",
