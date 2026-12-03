@@ -1,0 +1,20 @@
+{
+  "name": "swerve-studio",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "db:push": "set -a && . ./.env && supabase db push --db-url \"$SUPABASE_DB_URL\"",
+    "db:new": "supabase migration new",
+    "db:status": "set -a && . ./.env && supabase migration list --db-url \"$SUPABASE_DB_URL\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "private": "true",
+  "devDependencies": {
+    "supabase": "^3.5.0"
+  }
+}

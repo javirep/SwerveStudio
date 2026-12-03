@@ -1,0 +1,32 @@
+# Swerve Studio
+
+Ingest, monitor and schedule content on Frequency. Database: Supabase (Postgres).
+
+## Database setup (one time)
+
+1. Create a project named `swerve-studio` at https://supabase.com and save the database password.
+2. In the project, click **Connect** and copy the **Session pooler** connection string.
+3. Paste it into `.env` as `SUPABASE_DB_URL`, with your password in place of `[YOUR-PASSWORD]`.
+   `.env` is git-ignored. Never commit it.
+4. Apply the migrations:
+
+   ```bash
+   npm run db:push
+   ```
+
+## Working with the schema
+
+- Every schema change is a SQL file in `supabase/migrations/`, applied in timestamp order.
+- New migration: `npm run db:new -- <name>`
+- See which migrations are applied: `npm run db:status`
+- View and edit data in the browser: Supabase dashboard → **Table Editor**.
+
+## Keep-alive
+
+Free Supabase projects pause after 7 days without database activity.
+The `heartbeat` migration schedules a daily pg_cron job that updates `public.heartbeat`,
+so the project stays active. Check the last beat with:
+
+```sql
+select beat_at from public.heartbeat;
+```
