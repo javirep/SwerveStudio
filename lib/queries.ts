@@ -1,10 +1,11 @@
 import "server-only";
-import { connection } from "next/server";
+import { requireUser } from "./auth";
 import { db as client } from "./db";
 
-// Database reads always happen per request (live data), never at build time.
+// Every read checks the signed-in user first (data access layer), and therefore
+// always happens per request (live data), never at build time.
 async function dbAtRequest() {
-  await connection();
+  await requireUser();
   return client();
 }
 
@@ -259,4 +260,25 @@ export async function overview() {
     count("licensors"),
   ]);
   return { titles, archived, series, licensors };
+}
+
+export type UserRow = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: "admin" | "editor" | "viewer";
+  is_active: boolean;
+  created_at: string;
+  last_sign_in_at: string | null;
+};
+
+// Admins only.
+export async function listUsers(): Promise<UserRow[]> {
+  await requireUser("admin");
+  const [rows, auth] = await Promise.all([
+    client().from("users").select("id, email, full_name, role, is_active, created_at").order("email"),
+    client().auth.admin.listUsers({ perPage: 1000 }),
+  ]);
+  const lastSignIn = new Map((auth.data?.users ?? []).map((u) => [u.id, u.last_sign_in_at ?? null]));
+  return (check(rows) as Omit<UserRow, "last_sign_in_at">[]).map((u) => ({ ...u, last_sign_in_at: lastSignIn.get(u.id) ?? null }));
 }

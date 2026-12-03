@@ -2,24 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listLicensors } from "@/lib/queries";
-import { Dash, fmtNumber, PageHeader, TableSkeleton } from "@/components/ui";
+import { Results } from "@/components/FilterBar";
+import { Dash, Empty, fmtNumber, TableSkeleton } from "@/components/ui";
+import { str, type SearchParams } from "@/lib/params";
 
 export const metadata: Metadata = { title: "Licensors" };
 
-export default function LicensorsPage() {
+export default function LicensorsPage({ searchParams }: PageProps<"/licensors">) {
   return (
-    <>
-      <PageHeader title="Licensors" />
+    <Results>
       <Suspense fallback={<TableSkeleton />}>
-        <LicensorsTable />
+        <LicensorsTable searchParams={searchParams} />
       </Suspense>
-    </>
+    </Results>
   );
 }
 
-async function LicensorsTable() {
-  const rows = await listLicensors();
+async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const q = str(await searchParams, "q")?.toLowerCase();
+  const all = await listLicensors();
+  const rows = q ? all.filter((l) => l.name.toLowerCase().includes(q) || (l.code ?? "").toLowerCase().includes(q)) : all;
+  if (!rows.length) return <Empty>No licensors match “{q}”.</Empty>;
   return (
+    <>
+    <p className="mb-2 text-sm text-muted">
+      {q ? `${fmtNumber(rows.length)} of ${fmtNumber(all.length)} licensors` : `${fmtNumber(all.length)} licensors`}
+    </p>
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-line text-xs text-muted">
@@ -50,5 +58,6 @@ async function LicensorsTable() {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

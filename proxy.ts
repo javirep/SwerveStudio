@@ -1,0 +1,42 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+// Runs before every page request:
+// 1. refreshes the Supabase session cookies when the access token is about to expire;
+// 2. optimistic check: no valid session -> /login (the real check is requireUser() next to the data).
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return response; // pages show a clear config error instead
+
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (toSet) => {
+        for (const { name, value } of toSet) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of toSet) response.cookies.set(name, value, options);
+      },
+    },
+  });
+
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = !!data?.claims?.sub;
+  const path = request.nextUrl.pathname;
+
+  if (!signedIn && path !== "/login") {
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+    return NextResponse.redirect(login);
+  }
+  // A signed-in user on /login is handled by the page itself (it checks the user is active),
+  // so a deactivated account can't loop between /login and the app.
+  return response;
+}
+
+export const config = {
+  // Everything except Next.js internals and static files.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+};
