@@ -4,6 +4,8 @@ import {
   throwIfErrors, validate, type Spec,
 } from "./api";
 import { db } from "./db";
+import { assetFilename, filePath } from "./naming";
+import { randomInt } from "node:crypto";
 
 export const TITLE_TYPES = ["Movie", "Series", "Event", "Live Event"] as const;
 export const SLING_CATEGORIES = ["MMA", "Bare Knuckle", "Boxing", "Movies / Documentries", "Pub Sports", "Other Sports", "Podcasts"] as const;
@@ -49,20 +51,50 @@ export async function createTitle(body: Record<string, unknown>) {
   throwIfErrors(errors);
 
   const { licensor, genres: genreNames, ...row } = values;
-  let seriesLicensor: string | null = null;
+  let series: { id: string; name: string; licensor_id: string | null } | null = null;
   if (row.series_id) {
-    const { data: series, error } = await db().from("series").select("id, licensor_id").eq("id", row.series_id as string).maybeSingle();
-    if (error) dbError(error);
-    if (!series) throw new ApiError(400, "Some fields are invalid.", { series_id: "No series with this id." });
-    seriesLicensor = series.licensor_id;
+    const res = await db().from("series").select("id, name, licensor_id").eq("id", row.series_id as string).maybeSingle();
+    if (res.error) dbError(res.error);
+    if (!res.data) throw new ApiError(400, "Some fields are invalid.", { series_id: "No series with this id." });
+    series = res.data;
   }
-  row.licensor_id = (await resolveLicensor(values.licensor_id, licensor)) ?? seriesLicensor;
+  row.licensor_id = (await resolveLicensor(values.licensor_id, licensor)) ?? series?.licensor_id ?? null;
   if (row.country_of_origin) row.country_of_origin = await checkCountry(row.country_of_origin, "country_of_origin");
   const genres = await resolveGenres(genreNames);
+
+  // Generated when not given: Title GUID, Sling ID, and the Master Tracker's asset filename / file path.
   row.id ??= crypto.randomUUID();
+  row.sling_id ??= await newSlingId();
+  if (!row.asset_filename || !row.file_path) {
+    let lic: { name: string; code: string | null } | null = null;
+    if (row.licensor_id) {
+      const res = await db().from("licensors").select("name, code").eq("id", row.licensor_id as string).single();
+      if (res.error) dbError(res.error);
+      lic = res.data;
+    }
+    const naming = {
+      title: String(row.title), licensor: lic, seriesName: series?.name,
+      season: row.season_number as number | undefined, episode: row.episode_number as number | undefined,
+    };
+    row.asset_filename ??= assetFilename(naming);
+    row.file_path ??= filePath(naming);
+  }
 
   const { data, error } = await db().from("titles").insert(row).select().single();
   if (error) dbError(error);
   await saveGenres("title_genres", "title_id", "titles", data.id, genres);
   return { ...data, genres: genres.map((g) => g.name) } as Record<string, unknown> & { id: string };
+}
+
+// A random 12-digit Sling ID not used by any title, archived title or series.
+async function newSlingId(): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = String(randomInt(100_000, 1_000_000)) + String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const taken = await Promise.all(
+      ["titles", "archived_titles", "series"].map((t) => db().from(t).select("sling_id", { head: true, count: "exact" }).eq("sling_id", id)),
+    );
+    for (const r of taken) if (r.error) dbError(r.error);
+    if (taken.every((r) => !r.count)) return id;
+  }
+  throw new Error("Couldn't find an unused Sling ID.");
 }

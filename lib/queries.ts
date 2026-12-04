@@ -286,7 +286,7 @@ export async function listUsers(): Promise<UserRow[]> {
 // ── Ingest form ──────────────────────────────────────────────────────────────
 export type IngestOptions = {
   series: { id: string; name: string; licensor_id: string | null }[];
-  licensors: { id: string; name: string }[];
+  licensors: { id: string; name: string; code: string | null }[];
   genres: string[];
   countries: { code: string; name: string }[];
 };
@@ -296,7 +296,7 @@ export async function ingestOptions(): Promise<IngestOptions> {
   const db = await dbAtRequest();
   const [series, licensors, genres, countries] = await Promise.all([
     db.from("series").select("id, name, licensor_id").order("name").limit(5000),
-    db.from("licensors").select("id, name").order("name"),
+    db.from("licensors").select("id, name, code").order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
   ]);

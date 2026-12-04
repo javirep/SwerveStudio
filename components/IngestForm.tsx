@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useId, useMemo, useState, type ReactNode } from "react";
-import { ingestTitle, type IngestState } from "@/app/actions/titles";
+import { ingestTitle, recordedEpisodes, type IngestState } from "@/app/actions/titles";
+import { assetFilename, filePath } from "@/lib/naming";
 import type { IngestOptions } from "@/lib/queries";
 
 const TYPES = ["Movie", "Series", "Event", "Live Event"];
@@ -15,12 +16,54 @@ export function IngestForm({ options }: { options: IngestOptions }) {
   const [state, action, pending] = useActionState<IngestState, FormData>(ingestTitle, {});
   const err = state.fieldErrors ?? {};
 
+  const [type, setType] = useState("Series");
+  const isSeries = type === "Series";
+  const [title, setTitle] = useState("");
+
   // Series: searchable by name; the matching id goes in a hidden field.
   const [seriesText, setSeriesText] = useState("");
   const seriesByName = useMemo(() => new Map(options.series.map((s) => [s.name.toLowerCase(), s])), [options.series]);
-  const series = seriesByName.get(seriesText.trim().toLowerCase());
-  const licensorName = (id: string | null) => options.licensors.find((l) => l.id === id)?.name;
-  const [type, setType] = useState("");
+  const series = isSeries ? seriesByName.get(seriesText.trim().toLowerCase()) : undefined;
+
+  // Highest episode recorded per season for the chosen series, for the "Last one" checkboxes.
+  const [recorded, setRecorded] = useState<{ seriesId: string; seasons: Record<number, number> } | null>(null);
+  const onSeriesText = (text: string) => {
+    setSeriesText(text);
+    const match = seriesByName.get(text.trim().toLowerCase());
+    if (match && match.id !== recorded?.seriesId) {
+      startTransition(async () => setRecorded({ seriesId: match.id, seasons: await recordedEpisodes(match.id) }));
+    }
+  };
+  const seasons = series && recorded?.seriesId === series.id ? recorded.seasons : null;
+  const lastSeason = seasons ? Math.max(0, ...Object.keys(seasons).map(Number)) : 0;
+
+  const [season, setSeason] = useState("");
+  const [seasonLast, setSeasonLast] = useState(false);
+  const [episode, setEpisode] = useState("");
+  const [episodeLast, setEpisodeLast] = useState(false);
+  const seasonValue = seasonLast && seasons ? String(lastSeason + 1) : season;
+  const lastEpisode = seasons?.[Number(seasonValue) || 0] ?? 0;
+  const episodeValue = episodeLast && seasons ? String(lastEpisode + 1) : episode;
+
+  // Licensor: chosen, or the series' licensor.
+  const [licensorId, setLicensorId] = useState("");
+  const licensorById = useMemo(() => new Map(options.licensors.map((l) => [l.id, l])), [options.licensors]);
+  const seriesLicensor = series?.licensor_id ? licensorById.get(series.licensor_id) : undefined;
+  const licensor = licensorId ? licensorById.get(licensorId) : seriesLicensor;
+
+  // Rating follows the type (TV-G for series, G otherwise) until someone picks one.
+  const [rating, setRating] = useState<string | null>(null);
+
+  // Preview of what the server will save (Master Tracker formulas).
+  const naming = {
+    title, licensor: licensor ?? null, seriesName: series?.name,
+    season: seasonValue ? Number(seasonValue) : null, episode: episodeValue ? Number(episodeValue) : null,
+  };
+  const asset = assetFilename(naming);
+  const path = filePath(naming);
+  const lastHint = seasons
+    ? lastSeason > 0 || seasons[0] ? `Last recorded: S${lastSeason}E${seasons[lastSeason] ?? 0}` : "Nothing recorded yet."
+    : series ? "Checking recorded episodes…" : "Pick a series first.";
 
   return (
     <form
@@ -36,39 +79,42 @@ export function IngestForm({ options }: { options: IngestOptions }) {
       {state.error && <ErrorBox>{state.error}{Object.keys(err).length > 0 && " See the highlighted fields."}</ErrorBox>}
 
       <Section title="Basics">
-        <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" />
+        <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
-        <div>
-          <Label htmlFor="series-name">Series</Label>
-          <input
-            id="series-name"
-            list="series-options"
-            value={seriesText}
-            onChange={(e) => {
-              setSeriesText(e.target.value);
-              const match = seriesByName.get(e.target.value.trim().toLowerCase());
-              if (match && !type) setType("Series");
-            }}
-            placeholder="Type to search…"
-            aria-invalid={!!err.series_id || (!!seriesText.trim() && !series)}
-            className={inputCls}
-          />
-          <datalist id="series-options">
-            {options.series.map((s) => <option key={s.id} value={s.name} />)}
-          </datalist>
-          <input type="hidden" name="series_id" value={series?.id ?? ""} />
-          <Hint error={err.series_id ?? (seriesText.trim() && !series ? "No series with this name. Pick one from the list." : undefined)}>
-            Leave empty for a movie or one-off event.
-          </Hint>
-        </div>
-        <Input name="season_number" label="Season" type="number" min={0} error={err.season_number} />
-        <Input name="episode_number" label="Episode" type="number" min={0} error={err.episode_number} />
+        {isSeries && (
+          <>
+            <div>
+              <Label htmlFor="series-name">Series</Label>
+              <input
+                id="series-name"
+                list="series-options"
+                value={seriesText}
+                onChange={(e) => onSeriesText(e.target.value)}
+                placeholder="Type to search…"
+                aria-invalid={!!err.series_id || (!!seriesText.trim() && !series)}
+                className={inputCls}
+              />
+              <datalist id="series-options">
+                {options.series.map((s) => <option key={s.id} value={s.name} />)}
+              </datalist>
+              <input type="hidden" name="series_id" value={series?.id ?? ""} />
+              <Hint error={err.series_id ?? (seriesText.trim() && !series ? "No series with this name. Pick one from the list." : undefined)} />
+            </div>
+            <NumberWithLast
+              name="season_number" label="Season" value={seasonValue} onChange={setSeason}
+              last={seasonLast} onLast={setSeasonLast} canLast={!!seasons} hint={lastHint} error={err.season_number}
+            />
+            <NumberWithLast
+              name="episode_number" label="Episode" value={episodeValue} onChange={setEpisode}
+              last={episodeLast} onLast={setEpisodeLast} canLast={!!seasons} error={err.episode_number}
+              hint={seasons ? `Last in season ${Number(seasonValue) || 0}: E${lastEpisode}` : undefined}
+            />
+          </>
+        )}
         <div>
           <Label htmlFor="licensor_id">Licensor</Label>
-          <select id="licensor_id" name="licensor_id" defaultValue="" aria-invalid={!!err.licensor_id} className={inputCls}>
-            <option value="">
-              {series ? `Same as series${licensorName(series.licensor_id) ? ` (${licensorName(series.licensor_id)})` : " (none)"}` : "None"}
-            </option>
+          <select id="licensor_id" name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
+            <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
             {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
           <Hint error={err.licensor_id} />
@@ -85,10 +131,10 @@ export function IngestForm({ options }: { options: IngestOptions }) {
       </Section>
 
       <Section title="Classification">
-        <Select name="rating" label="Rating" options={RATINGS} error={err.rating} />
+        <Select name="rating" label="Rating" options={RATINGS} error={err.rating} value={rating ?? (isSeries ? "TV-G" : "G")} onChange={setRating} />
         <div>
           <Label htmlFor="country_of_origin">Country of origin</Label>
-          <select id="country_of_origin" name="country_of_origin" defaultValue="" aria-invalid={!!err.country_of_origin} className={inputCls}>
+          <select id="country_of_origin" name="country_of_origin" defaultValue="US" aria-invalid={!!err.country_of_origin} className={inputCls}>
             <option value="">—</option>
             {options.countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}
           </select>
@@ -104,8 +150,8 @@ export function IngestForm({ options }: { options: IngestOptions }) {
       </Section>
 
       <Section title="Files">
-        <Input name="asset_filename" label="Asset filename" error={err.asset_filename} />
-        <Input name="file_path" label="File path" error={err.file_path} />
+        <Generated label="Asset filename" value={asset} empty="Needs a licensor and a title (or series, season and episode)." />
+        <Generated label="File path" value={path} empty="Needs a licensor." />
         <Input name="original_video_filename" label="Original video filename" error={err.original_video_filename} />
         <Input name="original_captions_filename" label="Original captions filename" error={err.original_captions_filename} />
         <Input name="original_art_filename" label="Original art filename" error={err.original_art_filename} />
@@ -114,11 +160,10 @@ export function IngestForm({ options }: { options: IngestOptions }) {
       </Section>
 
       <Section title="Distribution">
-        <Input name="ad_break_frames" label="Ad breaks" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
-        <Input name="sling_id" label="Sling ID" inputMode="numeric" hint="12 digits." error={err.sling_id} />
-        <Input name="tms_id" label="TMS ID" error={err.tms_id} />
+        <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
+        <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
         <Input name="deal_id" label="Deal ID" error={err.deal_id} />
-        <Input name="id" label="Title GUID" hint="Leave empty to generate one." error={err.id} />
+        <p className="text-xs text-muted sm:col-span-2">Title GUID and Sling ID are generated when the title is saved.</p>
       </Section>
 
       {state.error && <ErrorBox>{state.error}</ErrorBox>}
@@ -129,6 +174,43 @@ export function IngestForm({ options }: { options: IngestOptions }) {
         <span className="text-xs text-muted">Only Title is required.</span>
       </div>
     </form>
+  );
+}
+
+// Season / Episode: a number, or "Last one" = the last recorded + 1 (locked while checked).
+function NumberWithLast({ name, label, value, onChange, last, onLast, canLast, hint, error }: {
+  name: string; label: string; value: string; onChange: (v: string) => void;
+  last: boolean; onLast: (v: boolean) => void; canLast: boolean; hint?: string; error?: string;
+}) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between">
+        <Label htmlFor={name}>{label}</Label>
+        <label className={`flex items-center gap-1.5 text-xs ${canLast ? "text-muted" : "text-muted/50"}`}>
+          <input type="checkbox" checked={last && canLast} disabled={!canLast} onChange={(e) => onLast(e.target.checked)} className="size-3.5 accent-accent" />
+          Last one
+        </label>
+      </div>
+      <input
+        id={name} name={name} type="number" min={0} value={value}
+        readOnly={last && canLast} onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!!error} className={`${inputCls} read-only:bg-subtle read-only:text-muted`}
+      />
+      <Hint error={error}>{hint}</Hint>
+    </div>
+  );
+}
+
+// Read-only field the server fills in.
+function Generated({ label, value, empty }: { label: string; value: string | null; empty: string }) {
+  return (
+    <div>
+      <span className="mb-1 block text-sm text-muted">{label}</span>
+      <div aria-readonly className="min-h-[38px] rounded-md border border-line bg-subtle px-3 py-2 font-mono text-xs leading-5 break-all text-muted">
+        {value ?? <span className="font-sans italic">{empty}</span>}
+      </div>
+      <span className="mt-1 block text-xs text-muted">Generated from licensor and series (Master Tracker formula).</span>
+    </div>
   );
 }
 

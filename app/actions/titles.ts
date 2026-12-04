@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 import { createTitle } from "@/lib/titles";
+import { db } from "@/lib/db";
 
 export type IngestState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -33,4 +34,21 @@ export async function ingestTitle(_prev: IngestState, formData: FormData): Promi
     return { error: "Something went wrong saving the title. Try again." };
   }
   redirect(`/titles-tracker/titles/${id}`);
+}
+
+// For the "Last one" checkboxes: the highest episode recorded in each season of a series
+// (active and archived titles). Keys are season numbers; titles without a season use 0.
+export async function recordedEpisodes(seriesId: string): Promise<Record<number, number>> {
+  const user = await getCurrentUser();
+  if (!user || !hasRole(user, "editor") || !/^[0-9a-f-]{36}$/i.test(seriesId)) return {};
+  const out: Record<number, number> = {};
+  for (const table of ["titles", "archived_titles"]) {
+    const { data, error } = await db().from(table).select("season_number, episode_number").eq("series_id", seriesId).limit(10000);
+    if (error) throw new Error(error.message);
+    for (const r of data ?? []) {
+      const s = r.season_number ?? 0;
+      out[s] = Math.max(out[s] ?? 0, r.episode_number ?? 0);
+    }
+  }
+  return out;
 }
