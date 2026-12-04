@@ -1,6 +1,6 @@
 # Swerve Studio API
 
-Create licensors, series and titles. All endpoints take and return JSON.
+Create licensors, series and titles. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
 
 ## Authentication
 
@@ -40,7 +40,7 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`.
 | `rating` | G, PG, PG13, TV-G, TV-PG, TV-14 |
 | `release_date` | YYYY-MM-DD |
 | `country` | ISO 2-letter code |
-| `sling_id` | 12 digits, unique |
+| `sling_id` | 12 digits, unique; generated when missing |
 | `tms_id`, `main_cast`, `tags`, `default_art_filename`, `background_art_filename`, `vertical_art_filename`, `box_art_filename`, `hero_art_filename` | optional |
 
 ### POST /api/titles

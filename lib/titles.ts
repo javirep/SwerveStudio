@@ -1,11 +1,10 @@
 import "server-only";
 import {
-  ApiError, checkCountry, dbError, RATINGS, resolveGenres, resolveLicensor, saveGenres, SLING_ID, COUNTRY,
+  ApiError, checkCountry, dbError, newSlingId, RATINGS, resolveGenres, resolveLicensor, saveGenres, SLING_ID, COUNTRY,
   throwIfErrors, validate, type Spec,
 } from "./api";
 import { db } from "./db";
 import { assetFilename, filePath } from "./naming";
-import { randomInt } from "node:crypto";
 
 export const TITLE_TYPES = ["Movie", "Series", "Event", "Live Event"] as const;
 export const SLING_CATEGORIES = ["MMA", "Bare Knuckle", "Boxing", "Movies / Documentries", "Pub Sports", "Other Sports", "Podcasts"] as const;
@@ -89,17 +88,4 @@ export async function createTitle(body: Record<string, unknown>) {
   if (error) dbError(error);
   await saveGenres("title_genres", "title_id", "titles", data.id, genres);
   return { ...data, genres: genres.map((g) => g.name) } as Record<string, unknown> & { id: string };
-}
-
-// A random 12-digit Sling ID not used by any title, archived title or series.
-async function newSlingId(): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const id = String(randomInt(100_000, 1_000_000)) + String(randomInt(0, 1_000_000)).padStart(6, "0");
-    const taken = await Promise.all(
-      ["titles", "archived_titles", "series"].map((t) => db().from(t).select("sling_id", { head: true, count: "exact" }).eq("sling_id", id)),
-    );
-    for (const r of taken) if (r.error) dbError(r.error);
-    if (taken.every((r) => !r.count)) return id;
-  }
-  throw new Error("Couldn't find an unused Sling ID.");
 }

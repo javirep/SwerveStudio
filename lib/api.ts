@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { getCurrentUser, hasRole } from "./auth";
 import { db } from "./db";
 
@@ -207,4 +207,17 @@ export async function saveGenres(linkTable: string, fk: string, ownerTable: stri
     await db().from(ownerTable).delete().eq("id", ownerId);
     dbError(error);
   }
+}
+
+// A random 12-digit Sling ID not used by any title, archived title or series.
+export async function newSlingId(): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = String(randomInt(100_000, 1_000_000)) + String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const taken = await Promise.all(
+      ["titles", "archived_titles", "series"].map((t) => db().from(t).select("sling_id", { head: true, count: "exact" }).eq("sling_id", id)),
+    );
+    for (const r of taken) if (r.error) dbError(r.error);
+    if (taken.every((r) => !r.count)) return id;
+  }
+  throw new Error("Couldn't find an unused Sling ID.");
 }
