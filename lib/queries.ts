@@ -282,3 +282,28 @@ export async function listUsers(): Promise<UserRow[]> {
   const lastSignIn = new Map((auth.data?.users ?? []).map((u) => [u.id, u.last_sign_in_at ?? null]));
   return (check(rows) as Omit<UserRow, "last_sign_in_at">[]).map((u) => ({ ...u, last_sign_in_at: lastSignIn.get(u.id) ?? null }));
 }
+
+// ── Ingest form ──────────────────────────────────────────────────────────────
+export type IngestOptions = {
+  series: { id: string; name: string; licensor_id: string | null }[];
+  licensors: { id: string; name: string }[];
+  genres: string[];
+  countries: { code: string; name: string }[];
+};
+
+// Choices for the Ingest Titles form.
+export async function ingestOptions(): Promise<IngestOptions> {
+  const db = await dbAtRequest();
+  const [series, licensors, genres, countries] = await Promise.all([
+    db.from("series").select("id, name, licensor_id").order("name").limit(5000),
+    db.from("licensors").select("id, name").order("name"),
+    db.from("genres").select("name").order("name"),
+    db.from("countries").select("code, name").order("name"),
+  ]);
+  return {
+    series: check(series) as IngestOptions["series"],
+    licensors: check(licensors) as IngestOptions["licensors"],
+    genres: (check(genres) as { name: string }[]).map((g) => g.name),
+    countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),
+  };
+}
