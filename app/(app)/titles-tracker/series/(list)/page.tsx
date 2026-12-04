@@ -9,7 +9,7 @@ import { Dash, Empty, fmtNumber, TableSkeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Series" };
 
-export default function SeriesPage({ searchParams }: PageProps<"/series">) {
+export default function SeriesPage({ searchParams }: PageProps<"/titles-tracker/series">) {
   return (
     <Results>
       <Suspense fallback={<TableSkeleton />}>
@@ -46,7 +46,7 @@ async function SeriesList({ searchParams }: { searchParams: Promise<SearchParams
               {rows.map((s) => (
                 <tr key={s.id} className="hover:bg-subtle/50">
                   <td className="px-3 py-2">
-                    <Link href={`/series/${s.id}`} className="font-medium hover:text-accent">{s.name}</Link>
+                    <Link href={`/titles-tracker/series/${s.id}`} className="font-medium hover:text-accent">{s.name}</Link>
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted">{s.licensor?.name ?? <Dash />}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{fmtNumber(s.title_count)}</td>
@@ -59,7 +59,7 @@ async function SeriesList({ searchParams }: { searchParams: Promise<SearchParams
           </table>
         </div>
       )}
-      <Pagination basePath="/series" sp={sp} page={page} total={total} />
+      <Pagination basePath="/titles-tracker/series" sp={sp} page={page} total={total} />
     </>
   );
 }

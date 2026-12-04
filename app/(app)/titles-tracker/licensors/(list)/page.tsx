@@ -8,7 +8,7 @@ import { str, type SearchParams } from "@/lib/params";
 
 export const metadata: Metadata = { title: "Licensors" };
 
-export default function LicensorsPage({ searchParams }: PageProps<"/licensors">) {
+export default function LicensorsPage({ searchParams }: PageProps<"/titles-tracker/licensors">) {
   return (
     <Results>
       <Suspense fallback={<TableSkeleton />}>
@@ -45,13 +45,13 @@ async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchPa
               <td className="px-3 py-2 font-medium">{l.name}</td>
               <td className="px-3 py-2 font-mono text-xs">{l.code ?? <Dash />}</td>
               <td className="px-3 py-2 text-right tabular-nums">
-                {l.series_count ? <Link className="hover:text-accent" href={`/series?licensor=${l.id}`}>{fmtNumber(l.series_count)}</Link> : <Dash />}
+                {l.series_count ? <Link className="hover:text-accent" href={`/titles-tracker/series?licensor=${l.id}`}>{fmtNumber(l.series_count)}</Link> : <Dash />}
               </td>
               <td className="px-3 py-2 text-right tabular-nums">
-                {l.title_count ? <Link className="hover:text-accent" href={`/titles?licensor=${l.id}`}>{fmtNumber(l.title_count)}</Link> : <Dash />}
+                {l.title_count ? <Link className="hover:text-accent" href={`/titles-tracker/titles?licensor=${l.id}`}>{fmtNumber(l.title_count)}</Link> : <Dash />}
               </td>
               <td className="px-3 py-2 text-right tabular-nums text-muted">
-                {l.archived_count ? <Link className="hover:text-accent" href={`/archived?licensor=${l.id}`}>{fmtNumber(l.archived_count)}</Link> : <Dash />}
+                {l.archived_count ? <Link className="hover:text-accent" href={`/titles-tracker/archived?licensor=${l.id}`}>{fmtNumber(l.archived_count)}</Link> : <Dash />}
               </td>
             </tr>
           ))}

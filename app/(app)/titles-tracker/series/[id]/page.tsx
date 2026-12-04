@@ -6,7 +6,7 @@ import { Pagination } from "@/components/Pagination";
 import { TitlesTable } from "@/components/TitleBrowser";
 import { Badge, Empty, Field, fmtNumber, PageHeader, Section, TableSkeleton } from "@/components/ui";
 
-export default function SeriesDetailPage({ params, searchParams }: PageProps<"/series/[id]">) {
+export default function SeriesDetailPage({ params, searchParams }: PageProps<"/titles-tracker/series/[id]">) {
   return (
     <Suspense fallback={<TableSkeleton rows={6} />}>
       <SeriesDetail params={params} searchParams={searchParams} />
@@ -24,7 +24,7 @@ async function SeriesDetail({ params, searchParams }: { params: Promise<{ id: st
     <>
       <PageHeader
         title={s.name}
-        back={{ href: "/series", label: "Series" }}
+        back={{ href: "/titles-tracker/series", label: "Series" }}
         subtitle={`${s.licensor?.name ?? "No licensor"} · ${fmtNumber(s.title_count)} titles${s.archived_count ? ` · ${fmtNumber(s.archived_count)} archived` : ""}`}
       />
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
@@ -58,8 +58,8 @@ async function SeriesDetail({ params, searchParams }: { params: Promise<{ id: st
       </div>
 
       <h2 className="mb-2 text-sm font-semibold">Titles</h2>
-      {titles.rows.length === 0 ? <Empty>No active titles in this series.</Empty> : <TitlesTable rows={titles.rows} basePath="/titles" hideSeries />}
-      <Pagination basePath={`/series/${id}`} sp={sp} page={titles.page} total={titles.total} />
+      {titles.rows.length === 0 ? <Empty>No active titles in this series.</Empty> : <TitlesTable rows={titles.rows} basePath="/titles-tracker/titles" hideSeries />}
+      <Pagination basePath={`/titles-tracker/series/${id}`} sp={sp} page={titles.page} total={titles.total} />
     </>
   );
 }

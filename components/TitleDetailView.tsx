@@ -16,7 +16,7 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
     <>
       <PageHeader
         title={t.title}
-        back={archived ? { href: "/archived", label: "Archived titles" } : { href: "/titles", label: "Titles" }}
+        back={archived ? { href: "/titles-tracker/archived", label: "Archived titles" } : { href: "/titles-tracker/titles", label: "Titles" }}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             {archived && <Badge tone="warn">Archived</Badge>}
@@ -36,7 +36,7 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
           <Field label="Previous names">{t.old_titles.length ? <ul className="list-disc pl-4">{t.old_titles.map((o) => <li key={o}>{o}</li>)}</ul> : null}</Field>
         </Section>
         <Section title="Catalog">
-          <Field label="Series">{t.series_id && t.series_name ? <Link className="hover:text-accent" href={`/series/${t.series_id}`}>{t.series_name}</Link> : null}</Field>
+          <Field label="Series">{t.series_id && t.series_name ? <Link className="hover:text-accent" href={`/titles-tracker/series/${t.series_id}`}>{t.series_name}</Link> : null}</Field>
           <Field label="Licensor">{t.licensor?.name}</Field>
           <Field label="Release date">{t.release_date}</Field>
           <Field label="Duration">{fmtDuration(t.duration_minutes)}</Field>

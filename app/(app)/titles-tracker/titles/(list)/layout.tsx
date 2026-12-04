@@ -1,7 +1,8 @@
 import { FilterArea } from "@/components/FilterBar";
 import { ListFilters } from "@/components/ListFilters";
 
-export default function ArchivedListLayout({ children }: LayoutProps<"/archived">) {
+// The filter bar lives here so it stays put (and keeps focus) while the table reloads.
+export default function TitlesListLayout({ children }: LayoutProps<"/titles-tracker/titles">) {
   return (
     <FilterArea>
       <ListFilters kind="titles" />

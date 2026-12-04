@@ -4,13 +4,13 @@ import { Results } from "@/components/FilterBar";
 import { TitleResults } from "@/components/TitleBrowser";
 import { TableSkeleton } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Titles" };
+export const metadata: Metadata = { title: "Archived titles" };
 
-export default function TitlesPage({ searchParams }: PageProps<"/titles">) {
+export default function ArchivedPage({ searchParams }: PageProps<"/titles-tracker/archived">) {
   return (
     <Results>
       <Suspense fallback={<TableSkeleton />}>
-        <TitleResults source="titles" searchParams={searchParams} />
+        <TitleResults source="archived_titles" searchParams={searchParams} />
       </Suspense>
     </Results>
   );

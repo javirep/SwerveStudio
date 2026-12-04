@@ -5,11 +5,11 @@ import { RATINGS, TYPES } from "./ListFilters";
 import { Pagination } from "./Pagination";
 import { Badge, Dash, Empty, seasonEpisode } from "./ui";
 
-// Table + pagination for /titles and /archived. The filter bar lives in the layout.
+// Table + pagination for /titles-tracker/titles and /titles-tracker/archived. The filter bar lives in the layout.
 // Awaits searchParams, so it must be rendered inside <Suspense>.
 export async function TitleResults({ source, searchParams }: { source: TitleSource; searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const basePath = source === "titles" ? "/titles" : "/archived";
+  const basePath = source === "titles" ? "/titles-tracker/titles" : "/titles-tracker/archived";
   const { rows, total, page } = await listTitles(source, {
     q: str(sp, "q"),
     licensor: isUuid(str(sp, "licensor")) ? str(sp, "licensor") : undefined,
@@ -59,7 +59,7 @@ export function TitlesTable({
               {!hideSeries && (
                 <td className="px-3 py-2 text-muted">
                   {t.series_id && t.series_name ? (
-                    <Link href={`/series/${t.series_id}`} className="hover:text-accent">
+                    <Link href={`/titles-tracker/series/${t.series_id}`} className="hover:text-accent">
                       {t.series_name}
                     </Link>
                   ) : (

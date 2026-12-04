@@ -1,10 +1,10 @@
 import { FilterArea } from "@/components/FilterBar";
 import { ListFilters } from "@/components/ListFilters";
 
-export default function SeriesListLayout({ children }: LayoutProps<"/series">) {
+export default function LicensorsListLayout({ children }: LayoutProps<"/titles-tracker/licensors">) {
   return (
     <FilterArea>
-      <ListFilters kind="series" />
+      <ListFilters kind="licensors" />
       {children}
     </FilterArea>
   );

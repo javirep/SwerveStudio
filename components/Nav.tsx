@@ -7,13 +7,13 @@ const startsWith = (path: string, href: string) => path === href || path.startsW
 
 // ── Top navbar ─────────────────────────────────────────────────────────────
 export const TRACKER_TABS = [
-  { href: "/titles", label: "Titles" },
-  { href: "/series", label: "Series" },
-  { href: "/licensors", label: "Licensors" },
-  { href: "/archived", label: "Archived" },
+  { href: "/titles-tracker/titles", label: "Titles" },
+  { href: "/titles-tracker/series", label: "Series" },
+  { href: "/titles-tracker/licensors", label: "Licensors" },
+  { href: "/titles-tracker/archived", label: "Archived" },
 ];
 
-const NAV = [{ href: "/titles", label: "Titles Tracker", sections: TRACKER_TABS.map((t) => t.href) }];
+const NAV = [{ href: "/titles-tracker/titles", label: "Titles Tracker", sections: TRACKER_TABS.map((t) => t.href) }];
 
 export function NavLinks() {
   const path = usePathname();

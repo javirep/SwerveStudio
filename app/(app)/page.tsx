@@ -21,10 +21,10 @@ async function Counts() {
 
 function Cards({ counts }: { counts?: Awaited<ReturnType<typeof overview>> }) {
   const cards = [
-    { href: "/titles", label: "Titles", value: counts?.titles },
-    { href: "/series", label: "Series", value: counts?.series },
-    { href: "/licensors", label: "Licensors", value: counts?.licensors },
-    { href: "/archived", label: "Archived titles", value: counts?.archived },
+    { href: "/titles-tracker/titles", label: "Titles", value: counts?.titles },
+    { href: "/titles-tracker/series", label: "Series", value: counts?.series },
+    { href: "/titles-tracker/licensors", label: "Licensors", value: counts?.licensors },
+    { href: "/titles-tracker/archived", label: "Archived titles", value: counts?.archived },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
