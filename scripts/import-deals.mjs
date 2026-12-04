@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// One-time import of the "Deal Database" Google Sheet into public.deals.
+// One-time import of the "Deal Database" Google Sheet into public.deals (already run, 2026-12-04).
+// Written for the first deals structure: later migrations dropped several columns and replaced
+// deal_territories with deals.territories, so it no longer runs as-is. Kept for reference.
 // Reads exports of the sheet (it is never written to):
 //   <dir>/deals.csv      the Deals tab as CSV
 //   <dir>/podcast.txt    the Podcast Deals tab, one row per line, cells separated by " | "

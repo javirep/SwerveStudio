@@ -41,7 +41,7 @@ export const TITLE_SPEC: Spec = {
   sling_id: { type: "text", pattern: SLING_ID },
   sling_category: { type: "text", oneOf: SLING_CATEGORIES },
   analytics_category: { type: "text" },
-  deal_id: { type: "text" },
+  deal_id: { type: "uuid" }, // deals.id
 };
 
 // Validates and saves a new title (and its genres). Throws ApiError for anything the caller got wrong.
@@ -57,6 +57,11 @@ export async function createTitle(body: Record<string, unknown>) {
     if (res.error) dbError(res.error);
     if (!res.data) throw new ApiError(400, "Some fields are invalid.", { series_id: "No series with this id." });
     series = res.data;
+  }
+  if (row.deal_id) {
+    const res = await db().from("deals").select("id").eq("id", row.deal_id as string).maybeSingle();
+    if (res.error) dbError(res.error);
+    if (!res.data) throw new ApiError(400, "Some fields are invalid.", { deal_id: "No deal with this id." });
   }
   row.licensor_id = (await resolveLicensor(values.licensor_id, licensor)) ?? series?.licensor_id ?? null;
   if (row.country_of_origin) row.country_of_origin = await checkCountry(row.country_of_origin, "country_of_origin");

@@ -62,9 +62,10 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`.
 | `ad_break_frames` | timecodes `HH:MM:SS;FF` (array or comma-separated) |
 | `sling_id` | 12 digits, unique; generated when missing |
 | `asset_filename`, `file_path` | generated when missing, with the Master Tracker formulas (from licensor, series, season and episode) |
+| `deal_id` | id of a deal in the deals table |
 | `sling_category` | MMA, Bare Knuckle, Boxing, Movies / Documentries, Pub Sports, Other Sports, Podcasts |
 | `women` | true / false |
-| `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category`, `deal_id` | optional |
+| `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category` | optional |
 
 ## Errors
 

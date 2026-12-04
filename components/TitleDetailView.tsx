@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTitle, type TitleSource } from "@/lib/queries";
 import { isUuid } from "@/lib/params";
 import { Badge, Field, fmtDuration, PageHeader, Section, seasonEpisode } from "./ui";
+import { dealLabel } from "@/lib/deals";
 
 // Awaits params, so it must be rendered inside <Suspense>.
 export async function TitleDetailView({ source, params }: { source: TitleSource; params: Promise<{ id: string }> }) {
@@ -42,7 +43,7 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
           <Field label="Duration">{fmtDuration(t.duration_minutes)}</Field>
           <Field label="Country of origin">{t.country ? `${t.country.name} (${t.country.code})` : null}</Field>
           <Field label="Women's sports">{t.women ? "Yes" : "No"}</Field>
-          <Field label="Deal ID">{t.deal_id}</Field>
+          <Field label="Deal">{t.deal ? dealLabel(t.deal) : null}</Field>
           {archived && <Field label="Archived at">{t.archived_at?.slice(0, 10)}</Field>}
         </Section>
         <Section title="Files">

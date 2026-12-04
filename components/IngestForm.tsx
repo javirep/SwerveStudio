@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useId, useMemo, useState, type ReactNode } from "react";
 import { ingestTitle, recordedEpisodes, type IngestState } from "@/app/actions/titles";
 import { assetFilename, filePath } from "@/lib/naming";
+import { dealLabel } from "@/lib/deals";
 import type { IngestOptions } from "@/lib/queries";
 
 const TYPES = ["Movie", "Series", "Event", "Live Event"];
@@ -50,6 +51,8 @@ export function IngestForm({ options }: { options: IngestOptions }) {
   const licensorById = useMemo(() => new Map(options.licensors.map((l) => [l.id, l])), [options.licensors]);
   const seriesLicensor = series?.licensor_id ? licensorById.get(series.licensor_id) : undefined;
   const licensor = licensorId ? licensorById.get(licensorId) : seriesLicensor;
+
+  const licensorDeals = licensor ? options.deals.filter((d) => d.licensor_id === licensor.id) : [];
 
   // Rating follows the type (TV-G for series, G otherwise) until someone picks one.
   const [rating, setRating] = useState<string | null>(null);
@@ -162,7 +165,14 @@ export function IngestForm({ options }: { options: IngestOptions }) {
       <Section title="Distribution">
         <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
         <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
-        <Input name="deal_id" label="Deal ID" error={err.deal_id} />
+        <div>
+          <Label htmlFor="deal_id">Deal</Label>
+          <select id="deal_id" name="deal_id" defaultValue="" key={licensor?.id ?? "none"} disabled={!licensor} aria-invalid={!!err.deal_id} className={inputCls}>
+            <option value="">{!licensor ? "Pick a licensor first" : licensorDeals.length ? "—" : "No deals for this licensor"}</option>
+            {licensorDeals.map((d) => <option key={d.id} value={d.id}>{dealLabel(d)}</option>)}
+          </select>
+          <Hint error={err.deal_id}>Deals of the title&apos;s licensor.</Hint>
+        </div>
         <p className="text-xs text-muted sm:col-span-2">Title GUID and Sling ID are generated when the title is saved.</p>
       </Section>
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { requireUser } from "./auth";
 import { db as client } from "./db";
+import type { DealSummary } from "./deals";
 
 // Every read checks the signed-in user first (data access layer), and therefore
 // always happens per request (live data), never at build time.
@@ -48,6 +49,7 @@ export type TitleDetail = TitleRow & {
   sling_category: string | null;
   analytics_category: string | null;
   deal_id: string | null;
+  deal: { deal_type: string | null; start_date: string | null; end_date: string | null } | null;
   created_at: string;
   updated_at: string;
   archived_at?: string | null;
@@ -108,7 +110,7 @@ export async function getTitle(source: TitleSource, id: string): Promise<TitleDe
   const genreTable = source === "titles" ? "title_genres" : "archived_title_genres";
   const res = await (await dbAtRequest())
     .from(source)
-    .select(`*, licensor:licensors(id, name), country:countries(code, name), genres:${genreTable}(position, genre:genres(name))`)
+    .select(`*, licensor:licensors(id, name), country:countries(code, name), deal:deals(deal_type, start_date, end_date), genres:${genreTable}(position, genre:genres(name))`)
     .eq("id", id)
     .maybeSingle();
   const row = check(res) as
@@ -196,7 +198,7 @@ export async function getSeries(id: string): Promise<SeriesDetail | null> {
   const [res, stats] = await Promise.all([
     (await dbAtRequest())
       .from("series")
-      .select("*, licensor:licensors(id, name), country:countries(code, name), genres:series_genres(position, genre:genres(name))")
+      .select("*, licensor:licensors(id, name), country:countries(code, name), deal:deals(deal_type, start_date, end_date), genres:series_genres(position, genre:genres(name))")
       .eq("id", id)
       .maybeSingle(),
     (await dbAtRequest()).from("series_stats").select("title_count, archived_count").eq("series_id", id).maybeSingle(),
@@ -287,6 +289,7 @@ export async function listUsers(): Promise<UserRow[]> {
 export type IngestOptions = {
   series: { id: string; name: string; licensor_id: string | null }[];
   licensors: { id: string; name: string; code: string | null }[];
+  deals: (DealSummary & { licensor_id: string })[];
   genres: string[];
   countries: { code: string; name: string }[];
 };
@@ -294,15 +297,17 @@ export type IngestOptions = {
 // Choices for the Ingest Titles form.
 export async function ingestOptions(): Promise<IngestOptions> {
   const db = await dbAtRequest();
-  const [series, licensors, genres, countries] = await Promise.all([
+  const [series, licensors, genres, countries, deals] = await Promise.all([
     db.from("series").select("id, name, licensor_id").order("name").limit(5000),
     db.from("licensors").select("id, name, code").order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
+    db.from("deals").select("id, licensor_id, deal_type, start_date, end_date").order("start_date", { ascending: false }),
   ]);
   return {
     series: check(series) as IngestOptions["series"],
     licensors: check(licensors) as IngestOptions["licensors"],
+    deals: check(deals) as IngestOptions["deals"],
     genres: (check(genres) as { name: string }[]).map((g) => g.name),
     countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),
   };
