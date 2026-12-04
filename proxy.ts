@@ -31,7 +31,8 @@ export async function proxy(request: NextRequest) {
   const signedIn = !!data?.claims?.sub;
   const path = request.nextUrl.pathname;
 
-  if (!signedIn && path !== "/login") {
+  // API routes check auth themselves (session or API key) and answer 401 as JSON instead of redirecting.
+  if (!signedIn && path !== "/login" && !path.startsWith("/api/")) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
