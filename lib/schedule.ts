@@ -161,7 +161,31 @@ export async function getWeekSchedule(slug: ChannelSlug, monday: string): Promis
       }
     }
   }
-  return { airings: await enrich(items, channel.primaryLicensor), epg, past, pastError };
+  return { airings: await enrich(withoutBackups(items), channel.primaryLicensor), epg, past, pastError };
+}
+
+// Live shows have a VOD backup in their slot ("Hot Topics - LIVE backup") that plays until the stream starts.
+// When the live stream is scheduled, the backup is hidden and the live block covers the whole slot.
+// Without a live stream (e.g. upcoming days), the backup stays: it stands for the live slot.
+const isBackup = (x: EpgItem) => x.programType !== "LIVE_STREAM" && /backup/i.test(x.titleInternal ?? "");
+export function withoutBackups(items: EpgItem[]): EpgItem[] {
+  const MINUTE = 60_000;
+  const live = items.filter((x) => kindOf(x) === "live").map((x) => ({ ...x }));
+  const liveSet = new Map(items.filter((x) => kindOf(x) === "live").map((x, i) => [x, live[i]]));
+  const out: EpgItem[] = [];
+  for (const x of items) {
+    if (isBackup(x)) {
+      const bStart = Date.parse(x.start), bEnd = Date.parse(x.end);
+      const l = live.find((l) => Date.parse(l.start) <= bEnd + MINUTE && Date.parse(l.end) >= bStart - MINUTE);
+      if (l) {
+        if (x.start < l.start) l.start = x.start;
+        if (x.end > l.end) l.end = x.end;
+        continue;
+      }
+    }
+    out.push(liveSet.get(x) ?? x);
+  }
+  return out;
 }
 
 // Adds tracker data (release date, licensor) and the age color to each scheduled item.

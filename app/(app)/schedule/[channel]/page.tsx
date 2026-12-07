@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ScheduleCalendar, ScheduleLegend } from "@/components/ScheduleCalendar";
-import { TableSkeleton } from "@/components/ui";
+import { ScheduleCalendar, ScheduleLegend, ScheduleSkeleton } from "@/components/ScheduleCalendar";
 import { str, type SearchParams } from "@/lib/params";
 import { addDays, CHANNELS, etDate, getWeekSchedule, isChannel, mondayOf, WEEKS_BACK, type AgeClass, type ChannelSlug } from "@/lib/schedule";
 
@@ -14,7 +13,18 @@ export async function generateMetadata({ params }: PageProps<"/schedule/[channel
 
 export default function ChannelSchedulePage({ params, searchParams }: PageProps<"/schedule/[channel]">) {
   return (
-    <Suspense fallback={<TableSkeleton rows={10} />}>
+    <Suspense fallback={<ScheduleSkeleton />}>
+      <KeyedWeek params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+// A new Suspense boundary per channel + week, so switching weeks shows the loading state
+// instead of leaving the previous week on screen until the new one arrives.
+async function KeyedWeek({ params, searchParams }: { params: Promise<{ channel: string }>; searchParams: Promise<SearchParams> }) {
+  const [{ channel }, sp] = await Promise.all([params, searchParams]);
+  return (
+    <Suspense key={`${channel}:${str(sp, "week") ?? ""}`} fallback={<ScheduleSkeleton />}>
       <ChannelWeek params={params} searchParams={searchParams} />
     </Suspense>
   );

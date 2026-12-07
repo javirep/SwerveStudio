@@ -140,3 +140,57 @@ export function ScheduleLegend({ counts }: { counts: Partial<Record<AgeClass, nu
     </ul>
   );
 }
+
+// Shown while a week loads (Frequency can take a few seconds, more for past weeks from Studio).
+export function ScheduleSkeleton() {
+  return (
+    <div className="space-y-4" role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="h-7 w-8 animate-pulse rounded-md bg-subtle" />
+          <span className="h-5 w-44 animate-pulse rounded bg-subtle" />
+          <span className="h-7 w-8 animate-pulse rounded-md bg-subtle" />
+        </div>
+        <span className="h-4 w-64 animate-pulse rounded bg-subtle" />
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {Object.values(AGE_STYLES).map((s) => (
+          <span key={s.label} className="flex items-center gap-1.5 text-xs text-muted/60">
+            <span className={`size-2.5 rounded-full opacity-40 ${s.dot}`} />
+            {s.label}
+          </span>
+        ))}
+      </div>
+      <div className="relative overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))]">
+          <div className="border-b border-line" />
+          {DAY_NAMES.map((d) => (
+            <div key={d} className="border-b border-l border-line px-2 py-2 text-center text-xs text-muted/60">{d}</div>
+          ))}
+          <div style={{ height: 9 * HOUR }} />
+          {DAY_NAMES.map((d, i) => (
+            <div key={d} className="relative border-l border-line" style={{ height: 9 * HOUR }}>
+              {Array.from({ length: 9 }, (_, h) => (
+                <div key={h} className="absolute inset-x-0 border-t border-line/60" style={{ top: h * HOUR }} />
+              ))}
+              {/* a few placeholder blocks so it reads as a schedule */}
+              {[0.3, 1.6, 2.4, 4.1, 5.5, 7.2].map((top, j) => (
+                <div
+                  key={j}
+                  className="absolute inset-x-0.5 animate-pulse rounded-sm bg-subtle"
+                  style={{ top: (top + ((i * 0.37) % 0.8)) * HOUR, height: (0.5 + ((i + j) % 3) * 0.35) * HOUR, animationDelay: `${(i + j) * 90}ms` }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-x-0 top-20 flex justify-center">
+          <div className="flex items-center gap-3 rounded-full border border-line bg-surface/95 px-5 py-2.5 text-sm shadow-sm">
+            <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden />
+            Loading schedule from Frequency…
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
