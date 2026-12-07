@@ -88,6 +88,7 @@ export async function listTitles(source: TitleSource, f: TitleFilters) {
       "id, title, type, season_number, episode_number, rating, release_date, duration_minutes, series_id, licensor:licensors(id, name)",
       { count: "exact" },
     );
+  if (source === "titles") query = query.is("deleted_at", null); // soft-deleted titles are hidden
   if (f.q) query = query.ilike("title", likeTerm(f.q));
   if (f.licensor) query = query.eq("licensor_id", f.licensor);
   if (f.type) query = query.eq("type", f.type);
@@ -108,11 +109,12 @@ export async function listTitles(source: TitleSource, f: TitleFilters) {
 
 export async function getTitle(source: TitleSource, id: string): Promise<TitleDetail | null> {
   const genreTable = source === "titles" ? "title_genres" : "archived_title_genres";
-  const res = await (await dbAtRequest())
+  let query = (await dbAtRequest())
     .from(source)
     .select(`*, licensor:licensors(id, name), country:countries(code, name), deal:deals(counterparty, start_date, end_date), genres:${genreTable}(position, genre:genres(name))`)
-    .eq("id", id)
-    .maybeSingle();
+    .eq("id", id);
+  if (source === "titles") query = query.is("deleted_at", null);
+  const res = await query.maybeSingle();
   const row = check(res) as
     | (Omit<TitleDetail, "genres" | "series_name" | "old_titles"> & {
         genres: { position: number; genre: { name: string } | null }[];
@@ -146,7 +148,8 @@ export async function listSeries(f: { q?: string; licensor?: string; page?: numb
   const page = Math.max(1, f.page ?? 1);
   let query = (await dbAtRequest())
     .from("series")
-    .select("id, name, rating, release_date, country, licensor:licensors(id, name)", { count: "exact" });
+    .select("id, name, rating, release_date, country, licensor:licensors(id, name)", { count: "exact" })
+    .is("deleted_at", null);
   if (f.q) query = query.ilike("name", likeTerm(f.q));
   if (f.licensor) query = query.eq("licensor_id", f.licensor);
   const res = await query.order("name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -174,6 +177,7 @@ export async function listSeries(f: { q?: string; licensor?: string; page?: numb
 export type SeriesDetail = {
   id: string;
   name: string;
+  licensor_id: string | null;
   synopsis: string | null;
   short_synopsis: string | null;
   rating: string | null;
@@ -198,8 +202,9 @@ export async function getSeries(id: string): Promise<SeriesDetail | null> {
   const [res, stats] = await Promise.all([
     (await dbAtRequest())
       .from("series")
-      .select("*, licensor:licensors(id, name), country:countries(code, name), deal:deals(counterparty, start_date, end_date), genres:series_genres(position, genre:genres(name))")
+      .select("*, licensor:licensors(id, name), country:countries(code, name), genres:series_genres(position, genre:genres(name))")
       .eq("id", id)
+      .is("deleted_at", null)
       .maybeSingle(),
     (await dbAtRequest()).from("series_stats").select("title_count, archived_count").eq("series_id", id).maybeSingle(),
   ]);
@@ -229,7 +234,7 @@ export type LicensorRow = {
 
 export async function listLicensors(): Promise<LicensorRow[]> {
   const [lic, stats] = await Promise.all([
-    (await dbAtRequest()).from("licensors").select("id, name, code").order("name"),
+    (await dbAtRequest()).from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
     (await dbAtRequest()).from("licensor_stats").select("licensor_id, series_count, title_count, archived_count"),
   ]);
   const byId = new Map(
@@ -246,12 +251,14 @@ export async function listLicensors(): Promise<LicensorRow[]> {
 }
 
 export async function licensorOptions() {
-  return check(await (await dbAtRequest()).from("licensors").select("id, name").order("name")) as { id: string; name: string }[];
+  return check(await (await dbAtRequest()).from("licensors").select("id, name").is("deleted_at", null).order("name")) as { id: string; name: string }[];
 }
 
 export async function overview() {
   const count = async (table: string) => {
-    const res = await (await dbAtRequest()).from(table).select("*", { count: "exact", head: true });
+    let query = (await dbAtRequest()).from(table).select("*", { count: "exact", head: true });
+    if (table !== "archived_titles") query = query.is("deleted_at", null);
+    const res = await query;
     if (res.error) throw new Error(res.error.message);
     return res.count ?? 0;
   };
@@ -298,8 +305,8 @@ export type IngestOptions = {
 export async function ingestOptions(): Promise<IngestOptions> {
   const db = await dbAtRequest();
   const [series, licensors, genres, countries, deals] = await Promise.all([
-    db.from("series").select("id, name, licensor_id").order("name").limit(5000),
-    db.from("licensors").select("id, name, code").order("name"),
+    db.from("series").select("id, name, licensor_id").is("deleted_at", null).order("name").limit(5000),
+    db.from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
     db.from("deals").select("id, licensor_id, counterparty, start_date, end_date").order("start_date", { ascending: false }),
@@ -308,6 +315,33 @@ export async function ingestOptions(): Promise<IngestOptions> {
     series: check(series) as IngestOptions["series"],
     licensors: check(licensors) as IngestOptions["licensors"],
     deals: check(deals) as IngestOptions["deals"],
+    genres: (check(genres) as { name: string }[]).map((g) => g.name),
+    countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),
+  };
+}
+
+// ── Edit pages ───────────────────────────────────────────────────────────────
+export type LicensorDetail = { id: string; name: string; code: string | null };
+
+export async function getLicensor(id: string): Promise<LicensorDetail | null> {
+  return check(
+    await (await dbAtRequest()).from("licensors").select("id, name, code").eq("id", id).is("deleted_at", null).maybeSingle(),
+  ) as LicensorDetail | null;
+}
+
+// Choices for the Edit title / series forms.
+export type EditOptions = Pick<IngestOptions, "licensors" | "deals" | "genres" | "countries">;
+export async function editOptions(): Promise<EditOptions> {
+  const db = await dbAtRequest();
+  const [licensors, genres, countries, deals] = await Promise.all([
+    db.from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
+    db.from("genres").select("name").order("name"),
+    db.from("countries").select("code, name").order("name"),
+    db.from("deals").select("id, licensor_id, counterparty, start_date, end_date").order("start_date", { ascending: false }),
+  ]);
+  return {
+    licensors: check(licensors) as EditOptions["licensors"],
+    deals: check(deals) as EditOptions["deals"],
     genres: (check(genres) as { name: string }[]).map((g) => g.name),
     countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),
   };

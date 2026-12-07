@@ -4,6 +4,8 @@ import { getTitle, type TitleSource } from "@/lib/queries";
 import { isUuid } from "@/lib/params";
 import { Badge, Field, fmtDuration, PageHeader, Section, seasonEpisode } from "./ui";
 import { dealLabel } from "@/lib/deals";
+import { Suspense } from "react";
+import { EditLink } from "./ingest/EditorsOnly";
 
 // Awaits params, so it must be rendered inside <Suspense>.
 export async function TitleDetailView({ source, params }: { source: TitleSource; params: Promise<{ id: string }> }) {
@@ -18,6 +20,7 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
       <PageHeader
         title={t.title}
         back={archived ? { href: "/titles-tracker/archived", label: "Archived titles" } : { href: "/titles-tracker/titles", label: "Titles" }}
+        action={archived ? undefined : <Suspense fallback={null}><EditLink href={`/titles-tracker/titles/${t.id}/edit`} /></Suspense>}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             {archived && <Badge tone="warn">Archived</Badge>}

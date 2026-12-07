@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function PageHeader({ title, subtitle, back }: { title: string; subtitle?: ReactNode; back?: { href: string; label: string } }) {
+export function PageHeader({ title, subtitle, back, action }: {
+  title: string; subtitle?: ReactNode; back?: { href: string; label: string }; action?: ReactNode;
+}) {
   return (
     <div className="mb-6">
       {back && (
@@ -9,7 +11,10 @@ export function PageHeader({ title, subtitle, back }: { title: string; subtitle?
           ← {back.label}
         </Link>
       )}
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {action}
+      </div>
       {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
     </div>
   );

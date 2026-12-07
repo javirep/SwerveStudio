@@ -14,10 +14,10 @@ export class ApiError extends Error {
 }
 
 // Wraps a handler: turns ApiError (and unexpected errors) into JSON responses.
-export function handler(fn: (request: Request) => Promise<Response>) {
-  return async (request: Request) => {
+export function handler<C = unknown>(fn: (request: Request, ctx: C) => Promise<Response>) {
+  return async (request: Request, ctx: C) => {
     try {
-      return await fn(request);
+      return await fn(request, ctx);
     } catch (e) {
       if (e instanceof ApiError) return fail(e.status, e.message, e.details);
       console.error(e);
@@ -42,7 +42,7 @@ export async function authorize(request: Request): Promise<{ by: string }> {
   }
   const user = await getCurrentUser();
   if (!user) throw new ApiError(401, "Sign in or send an API key (Authorization: Bearer <key>).");
-  if (!hasRole(user, "editor")) throw new ApiError(403, "Creating records needs the editor role.");
+  if (!hasRole(user, "editor")) throw new ApiError(403, "Changing records needs the editor role.");
   return { by: user.email };
 }
 
@@ -145,6 +145,32 @@ export function throwIfErrors(errors: Record<string, string>) {
   if (Object.keys(errors).length) throw new ApiError(400, "Some fields are invalid.", errors);
 }
 
+// For updates: only the fields in the body change. Unlike validate(), an empty value ("" or null)
+// clears the field (an empty list for list fields), and is an error for required fields.
+export function validateUpdate(body: Record<string, unknown>, spec: Spec, extra: string[] = []) {
+  const optional = Object.fromEntries(Object.entries(spec).map(([k, f]) => [k, { ...f, required: false }]));
+  const { values, errors } = validate(body, optional, extra);
+  for (const key of Object.keys(body)) {
+    if (!(key in spec) || key in values || key in errors) continue;
+    if (spec[key].required) errors[key] = "Required.";
+    else values[key] = spec[key].type === "textList" ? [] : null;
+  }
+  return { values, errors };
+}
+
+// Fields that can't change once files may exist (asset filename / file path) or that identify the record.
+// A locked field may still be sent if its value is unchanged, so a client can send a whole record back.
+export const LOCKED_NAMING = "Can't be changed: it's part of the asset filename or file path, so the files in Wasabi would need renaming.";
+export const LOCKED_ID = "Can't be changed: it identifies the record.";
+export function lockErrors(values: Record<string, unknown>, current: Record<string, unknown>, locked: Record<string, string>) {
+  const errors: Record<string, string> = {};
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  for (const [key, why] of Object.entries(locked)) if (key in values && !same(values[key], current[key])) errors[key] = why;
+  return errors;
+}
+
+export const notFound = (what: string) => new ApiError(404, `No ${what} with this id.`);
+
 // ── Shared rules (same as the database constraints) ─────────────────────────
 export const RATINGS = ["G", "PG", "PG13", "TV-G", "TV-PG", "TV-14"] as const;
 export const SLING_ID: [RegExp, string] = [/^\d{12}$/, "12 digits"];
@@ -162,14 +188,14 @@ export function dbError(error: { code?: string; message: string; details?: strin
 // Licensor by id, or by `licensor` (name or code, any case). Returns undefined when neither is given.
 export async function resolveLicensor(id: unknown, ref: unknown): Promise<string | undefined> {
   if (id) {
-    const { data, error } = await db().from("licensors").select("id").eq("id", id as string).maybeSingle();
+    const { data, error } = await db().from("licensors").select("id").eq("id", id as string).is("deleted_at", null).maybeSingle();
     if (error) dbError(error);
     if (!data) throw new ApiError(400, "Some fields are invalid.", { licensor_id: "No licensor with this id." });
     return data.id;
   }
   if (typeof ref !== "string" || !ref.trim()) return undefined;
   const value = ref.trim().toLowerCase();
-  const { data, error } = await db().from("licensors").select("id, name, code");
+  const { data, error } = await db().from("licensors").select("id, name, code").is("deleted_at", null);
   if (error) dbError(error);
   const hits = (data ?? []).filter((l) => l.name.toLowerCase() === value || l.code?.toLowerCase() === value);
   if (!hits.length) throw new ApiError(400, "Some fields are invalid.", { licensor: `No licensor named or coded "${ref.trim()}".` });
@@ -207,6 +233,48 @@ export async function saveGenres(linkTable: string, fk: string, ownerTable: stri
     await db().from(ownerTable).delete().eq("id", ownerId);
     dbError(error);
   }
+}
+
+// Replaces a record's genres (on update). The genres were checked already, so the insert shouldn't fail.
+export async function replaceGenres(linkTable: string, fk: string, ownerId: string, genres: { id: number }[]) {
+  const del = await db().from(linkTable).delete().eq(fk, ownerId);
+  if (del.error) dbError(del.error);
+  if (!genres.length) return;
+  const { error } = await db().from(linkTable).insert(genres.map((g, i) => ({ [fk]: ownerId, genre_id: g.id, position: i })));
+  if (error) dbError(error);
+}
+
+// A record's genre names, in order.
+export async function genreNames(linkTable: string, fk: string, ownerId: string): Promise<string[]> {
+  const { data, error } = await db().from(linkTable).select("position, genre:genres(name)").eq(fk, ownerId).order("position");
+  if (error) dbError(error);
+  return ((data ?? []) as unknown as { genre: { name: string } | null }[]).map((g) => g.genre?.name ?? "").filter(Boolean);
+}
+
+// Soft delete: hides the row (deleted_at) instead of removing it. 404 if it's missing or already deleted.
+export async function softDelete(table: string, what: string, id: string, by: string) {
+  const { data, error } = await db().from(table)
+    .update({ deleted_at: new Date().toISOString(), deleted_by: by })
+    .eq("id", id).is("deleted_at", null).select("id, deleted_at, deleted_by").maybeSingle();
+  if (error) dbError(error);
+  if (!data) throw notFound(what);
+  return data as { id: string; deleted_at: string; deleted_by: string };
+}
+
+// Counts rows that still point at a record, to refuse deleting something in use.
+export async function countActive(table: string, fk: string, id: string) {
+  const { count, error } = await db().from(table).select("id", { head: true, count: "exact" }).eq(fk, id).is("deleted_at", null);
+  if (error) dbError(error);
+  return count ?? 0;
+}
+
+// Whether any title (active, deleted or archived) points at a record: then files may exist.
+export async function hasAnyTitles(fk: "series_id" | "licensor_id", id: string) {
+  const counts = await Promise.all(
+    ["titles", "archived_titles"].map((t) => db().from(t).select("id", { head: true, count: "exact" }).eq(fk, id)),
+  );
+  for (const r of counts) if (r.error) dbError(r.error);
+  return counts.some((r) => (r.count ?? 0) > 0);
 }
 
 // A random 12-digit Sling ID not used by any title, archived title or series.

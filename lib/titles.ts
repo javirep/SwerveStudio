@@ -1,7 +1,8 @@
 import "server-only";
 import {
-  ApiError, checkCountry, dbError, newSlingId, RATINGS, resolveGenres, resolveLicensor, saveGenres, SLING_ID, COUNTRY,
-  throwIfErrors, validate, type Spec,
+  ApiError, checkCountry, COUNTRY, dbError, genreNames, LOCKED_ID, LOCKED_NAMING, lockErrors, newSlingId, notFound, RATINGS,
+  replaceGenres, resolveGenres, resolveLicensor, saveGenres, SLING_ID, softDelete, throwIfErrors, validate, validateUpdate,
+  type Spec,
 } from "./api";
 import { db } from "./db";
 import { assetFilename, filePath } from "./naming";
@@ -52,7 +53,7 @@ export async function createTitle(body: Record<string, unknown>) {
   const { licensor, genres: genreNames, ...row } = values;
   let series: { id: string; name: string; licensor_id: string | null } | null = null;
   if (row.series_id) {
-    const res = await db().from("series").select("id, name, licensor_id").eq("id", row.series_id as string).maybeSingle();
+    const res = await db().from("series").select("id, name, licensor_id").eq("id", row.series_id as string).is("deleted_at", null).maybeSingle();
     if (res.error) dbError(res.error);
     if (!res.data) throw new ApiError(400, "Some fields are invalid.", { series_id: "No series with this id." });
     series = res.data;
@@ -88,4 +89,61 @@ export async function createTitle(body: Record<string, unknown>) {
   if (error) dbError(error);
   await saveGenres("title_genres", "title_id", "titles", data.id, genres);
   return { ...data, genres: genres.map((g) => g.name) } as Record<string, unknown> & { id: string };
+}
+
+// Fields an update can't change. The title itself is only part of the asset filename when the title
+// isn't an episode (episodes are named SxxEyy), so episodes can be renamed.
+export function lockedTitleFields(t: { series_id: unknown; season_number: unknown; episode_number: unknown }): Record<string, string> {
+  const isEpisode = !!t.series_id && t.season_number != null && t.episode_number != null;
+  return {
+    id: LOCKED_ID, sling_id: LOCKED_ID,
+    series_id: LOCKED_NAMING, season_number: LOCKED_NAMING, episode_number: LOCKED_NAMING, licensor_id: LOCKED_NAMING,
+    asset_filename: LOCKED_NAMING, file_path: LOCKED_NAMING,
+    ...(isEpisode ? {} : { title: LOCKED_NAMING }),
+  };
+}
+
+// Changes the given fields of an active title. Used by PATCH /api/titles/:id and the Edit title page.
+export async function updateTitle(id: string, body: Record<string, unknown>) {
+  const cur = await db().from("titles").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (cur.error) dbError(cur.error);
+  if (!cur.data) throw notFound("title");
+  const current = cur.data as Record<string, unknown>;
+
+  const { values, errors } = validateUpdate(body, TITLE_SPEC);
+  throwIfErrors(errors);
+  if ("licensor" in values) {
+    values.licensor_id = values.licensor ? await resolveLicensor(undefined, values.licensor) : null;
+    delete values.licensor;
+  }
+  const locked = lockedTitleFields(current as Parameters<typeof lockedTitleFields>[0]);
+  throwIfErrors(lockErrors(values, current, locked));
+  for (const key of Object.keys(locked)) delete values[key]; // unchanged if we got here
+
+  const { genres: names, ...row } = values;
+  if (row.country_of_origin) row.country_of_origin = await checkCountry(row.country_of_origin, "country_of_origin");
+  if (row.deal_id) {
+    const res = await db().from("deals").select("id").eq("id", row.deal_id as string).maybeSingle();
+    if (res.error) dbError(res.error);
+    if (!res.data) throw new ApiError(400, "Some fields are invalid.", { deal_id: "No deal with this id." });
+  }
+  const genres = names === undefined ? undefined : await resolveGenres(names);
+
+  let data = current;
+  if (Object.keys(row).length) {
+    const res = await db().from("titles").update(row).eq("id", id).select().single();
+    if (res.error) dbError(res.error);
+    data = res.data;
+  }
+  // Keep the previous name, like the Master Tracker's renamed titles.
+  if (row.title && row.title !== current.title) {
+    const res = await db().from("renamed_titles").upsert({ title_id: id, old_title: current.title }, { ignoreDuplicates: true });
+    if (res.error) dbError(res.error);
+  }
+  if (genres) await replaceGenres("title_genres", "title_id", id, genres);
+  return { ...data, genres: genres ? genres.map((g) => g.name) : await genreNames("title_genres", "title_id", id) };
+}
+
+export async function deleteTitle(id: string, by: string) {
+  return softDelete("titles", "title", id, by);
 }

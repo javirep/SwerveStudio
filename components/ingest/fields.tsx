@@ -37,11 +37,13 @@ export function SubmitRow({ pending, label, note }: { pending: boolean; label: s
   );
 }
 
-export function CountrySelect({ name, label, countries, error }: { name: string; label: string; countries: { code: string; name: string }[]; error?: string }) {
+export function CountrySelect({ name, label, countries, error, defaultValue = "US" }: {
+  name: string; label: string; countries: { code: string; name: string }[]; error?: string; defaultValue?: string;
+}) {
   return (
     <div>
       <Label htmlFor={name}>{label}</Label>
-      <select id={name} name={name} defaultValue="US" aria-invalid={!!error} className={inputCls}>
+      <select id={name} name={name} defaultValue={defaultValue} aria-invalid={!!error} className={inputCls}>
         <option value="">—</option>
         {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}
       </select>
@@ -51,8 +53,8 @@ export function CountrySelect({ name, label, countries, error }: { name: string;
 }
 
 // ── Genres: pick from the Roku list; chips keep the order ─────────────────────
-export function GenrePicker({ genres, error }: { genres: string[]; error?: string }) {
-  const [picked, setPicked] = useState<string[]>([]);
+export function GenrePicker({ genres, error, initial = [] }: { genres: string[]; error?: string; initial?: string[] }) {
+  const [picked, setPicked] = useState<string[]>(initial);
   const [text, setText] = useState("");
   const byLower = useMemo(() => new Map(genres.map((g) => [g.toLowerCase(), g])), [genres]);
   const add = (value: string) => {
@@ -129,10 +131,10 @@ export function Input({ name, label, hint, error, className, required, ...rest }
   );
 }
 
-export function Select({ name, label, options, error, value, onChange }: {
-  name: string; label: string; options: string[]; error?: string; value?: string; onChange?: (v: string) => void;
+export function Select({ name, label, options, error, value, onChange, defaultValue = "" }: {
+  name: string; label: string; options: string[]; error?: string; value?: string; onChange?: (v: string) => void; defaultValue?: string;
 }) {
-  const controlled = value !== undefined ? { value, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange?.(e.target.value) } : { defaultValue: "" };
+  const controlled = value !== undefined ? { value, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange?.(e.target.value) } : { defaultValue };
   return (
     <div>
       <Label htmlFor={name}>{label}</Label>
@@ -145,8 +147,8 @@ export function Select({ name, label, options, error, value, onChange }: {
   );
 }
 
-export function Text({ name, label, max, error }: { name: string; label: string; max: number; error?: string }) {
-  const [length, setLength] = useState(0);
+export function Text({ name, label, max, error, defaultValue = "" }: { name: string; label: string; max: number; error?: string; defaultValue?: string }) {
+  const [length, setLength] = useState(defaultValue.length);
   const id = useId();
   return (
     <div className="sm:col-span-2">
@@ -154,8 +156,62 @@ export function Text({ name, label, max, error }: { name: string; label: string;
         <Label htmlFor={id}>{label}</Label>
         <span className={`text-xs ${length > max ? "text-red-600 dark:text-red-400" : "text-muted"}`}>{length}/{max}</span>
       </div>
-      <textarea id={id} name={name} rows={name === "synopsis" ? 3 : 2} onChange={(e) => setLength(e.target.value.length)} aria-invalid={!!error || length > max} className={inputCls} />
+      <textarea id={id} name={name} defaultValue={defaultValue} rows={name === "synopsis" ? 3 : 2} onChange={(e) => setLength(e.target.value.length)} aria-invalid={!!error || length > max} className={inputCls} />
       <Hint error={error} />
+    </div>
+  );
+}
+
+// A value shown but not editable, with the reason (e.g. it's part of the file path).
+export function Locked({ label, value, reason, mono, className }: { label: string; value: ReactNode; reason?: string; mono?: boolean; className?: string }) {
+  return (
+    <div className={className}>
+      <span className="mb-1 block text-sm text-muted">{label} <span aria-hidden>🔒</span></span>
+      <div aria-readonly className={`min-h-[38px] rounded-md border border-line bg-subtle px-3 py-2 text-sm break-all text-muted ${mono ? "font-mono text-xs leading-5" : ""}`}>
+        {value || <span className="italic">—</span>}
+      </div>
+      {reason && <span className="mt-1 block text-xs text-muted">{reason}</span>}
+    </div>
+  );
+}
+
+// Delete with an inline "are you sure" step. Soft delete: the record is hidden, not removed.
+export function DeleteButton({ action, what, note }: { action: () => Promise<{ error?: string } | void>; what: string; note?: string }) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  return (
+    <div className="rounded-lg border border-red-500/30 p-5">
+      <h3 className="text-sm font-semibold">Delete {what}</h3>
+      <p className="mt-1 text-xs text-muted">{note ?? `The ${what} is hidden from the tracker. It stays in the database and can be restored there.`}</p>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}
+      <div className="mt-3 flex items-center gap-2">
+        {!confirming ? (
+          <button type="button" onClick={() => setConfirming(true)} className="rounded-md border border-red-500/50 px-3 py-1.5 text-sm text-red-700 hover:bg-red-500/10 dark:text-red-400">
+            Delete {what}
+          </button>
+        ) : (
+          <>
+            <span className="text-sm">Delete this {what}?</span>
+            <button
+              type="button" disabled={pending}
+              onClick={() => {
+                setPending(true);
+                startTransition(async () => {
+                  const res = await action();
+                  if (res?.error) { setError(res.error); setPending(false); setConfirming(false); }
+                });
+              }}
+              className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {pending ? "Deleting…" : "Yes, delete"}
+            </button>
+            <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="rounded-md px-3 py-1.5 text-sm text-muted hover:text-foreground">
+              Cancel
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

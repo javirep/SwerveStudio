@@ -1,6 +1,6 @@
 # Swerve Studio API
 
-Create licensors, series and titles. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
+Create, update and delete licensors, series and titles. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
 
 ## Authentication
 
@@ -18,8 +18,10 @@ Requests must send `Content-Type: application/json`.
 | POST | `/api/licensors` | a licensor |
 | POST | `/api/series` | a series (+ its genres) |
 | POST | `/api/titles` | a title (+ its genres) |
+| PATCH | `/api/licensors/:id`, `/api/series/:id`, `/api/titles/:id` | updates the fields sent |
+| DELETE | `/api/licensors/:id`, `/api/series/:id`, `/api/titles/:id` | soft delete |
 
-A successful create returns **201** with `{ "data": { ...the saved row } }`.
+A successful create returns **201** with `{ "data": { ...the saved row } }`; updates and deletes return **200**.
 
 ### POST /api/licensors
 
@@ -67,6 +69,23 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`.
 | `women` | true / false |
 | `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category` | optional |
 
+## Updating (PATCH)
+
+Send only the fields to change, with the same rules as when creating. An empty value (`""` or `null`) clears a field; `genres` replaces the whole list. Deleted records can't be updated (404).
+
+Fields used in file names can't change, because the files in Wasabi would need renaming. Sending one is a **400**, unless its value is unchanged:
+
+- **Titles:** `series_id`, `season_number`, `episode_number`, `licensor_id`/`licensor`, `asset_filename` and `file_path`. `title` is also locked unless the title is an episode, since episodes are named SxxEyy. A renamed title keeps its old name under Previous names.
+- **Series:** `name` and `licensor_id`/`licensor`, once the series has any title (active, deleted or archived).
+- **Licensors:** `name` and `code`, once the licensor has any title.
+- **Always:** `id` and `sling_id`.
+
+## Deleting (DELETE)
+
+This is a soft delete: the record gets `deleted_at` and `deleted_by` and disappears from the app and the API, but stays in the database. To restore it, clear `deleted_at` in Supabase. Deleted names, codes and Sling IDs stay taken.
+
+A series can't be deleted while it has titles, and a licensor can't be deleted while it has series or titles (**409**). Delete those first.
+
 ## Errors
 
 `{ "error": "...", "details": ... }` with:
@@ -74,7 +93,8 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`.
 - **400**: invalid fields; `details` maps each field to what's wrong. Unknown fields are rejected too, to catch typos.
 - **401**: no or wrong API key / not signed in.
 - **403**: signed in without the editor role.
-- **409**: already exists (same id, name, code or Sling ID).
+- **404**: no record with this id, or it was deleted.
+- **409**: already exists (same id, name, code or Sling ID), or the record is still in use (delete).
 - **415**: body isn't sent as JSON.
 
 ## Example

@@ -3,9 +3,9 @@
 import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { getCurrentUser, hasRole } from "@/lib/auth";
-import { createLicensor } from "@/lib/licensors";
-import { createSeries } from "@/lib/series";
-import { createTitle } from "@/lib/titles";
+import { createLicensor, deleteLicensor, updateLicensor } from "@/lib/licensors";
+import { createSeries, deleteSeries, updateSeries } from "@/lib/series";
+import { createTitle, deleteTitle, updateTitle } from "@/lib/titles";
 import { db } from "@/lib/db";
 
 export type IngestState = { error?: string; fieldErrors?: Record<string, string> };
@@ -25,13 +25,52 @@ export async function ingestLicensor(_prev: IngestState, formData: FormData): Pr
   return save(formData, "licensors", {}, createLicensor, (l) => `/titles-tracker/licensors?q=${encodeURIComponent(String(l.name))}`);
 }
 
+// The Edit pages. Every field on the form is sent, so emptying one clears it; locked fields aren't on the form.
+export async function editTitle(id: string, _prev: IngestState, formData: FormData): Promise<IngestState> {
+  const extra = { women: formData.get("women") === "on", genres: formData.getAll("genres").map(String) };
+  return save(formData, "titles", extra, (body) => updateTitle(id, body), () => `/titles-tracker/titles/${id}`);
+}
+
+export async function editSeries(id: string, _prev: IngestState, formData: FormData): Promise<IngestState> {
+  return save(formData, "series", { genres: formData.getAll("genres").map(String) }, (body) => updateSeries(id, body), () => `/titles-tracker/series/${id}`);
+}
+
+export async function editLicensor(id: string, _prev: IngestState, formData: FormData): Promise<IngestState> {
+  return save(formData, "licensors", {}, (body) => updateLicensor(id, body), (l) => `/titles-tracker/licensors?q=${encodeURIComponent(String(l.name))}`);
+}
+
+// Soft deletes, from the Edit pages. On success they open the list.
+export async function removeTitle(id: string) {
+  return remove((by) => deleteTitle(id, by), "/titles-tracker/titles");
+}
+export async function removeSeries(id: string) {
+  return remove((by) => deleteSeries(id, by), "/titles-tracker/series");
+}
+export async function removeLicensor(id: string) {
+  return remove((by) => deleteLicensor(id, by), "/titles-tracker/licensors");
+}
+
+async function remove(del: (by: string) => Promise<unknown>, href: string): Promise<{ error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Your session has expired. Sign in again." };
+  if (!hasRole(user, "editor")) return { error: "Only editors and admins can delete." };
+  try {
+    await del(user.email);
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    console.error(e);
+    return { error: "Something went wrong deleting. Try again." };
+  }
+  redirect(href);
+}
+
 async function save<T>(
   formData: FormData, what: string, extra: Record<string, unknown>,
   create: (body: Record<string, unknown>) => Promise<T>, href: (created: T) => string,
 ): Promise<IngestState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Your session has expired. Sign in again." };
-  if (!hasRole(user, "editor")) return { error: `Only editors and admins can add ${what}.` };
+  if (!hasRole(user, "editor")) return { error: `Only editors and admins can add or change ${what}.` };
 
   const body: Record<string, unknown> = {};
   for (const key of new Set(formData.keys())) {

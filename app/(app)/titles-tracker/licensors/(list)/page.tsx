@@ -5,6 +5,7 @@ import { listLicensors } from "@/lib/queries";
 import { Results } from "@/components/FilterBar";
 import { Dash, Empty, fmtNumber, TableSkeleton } from "@/components/ui";
 import { str, type SearchParams } from "@/lib/params";
+import { getCurrentUser, hasRole } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Licensors" };
 
@@ -20,7 +21,8 @@ export default function LicensorsPage({ searchParams }: PageProps<"/titles-track
 
 async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const q = str(await searchParams, "q")?.toLowerCase();
-  const all = await listLicensors();
+  const [all, user] = await Promise.all([listLicensors(), getCurrentUser()]);
+  const canEdit = !!user && hasRole(user, "editor");
   const rows = q ? all.filter((l) => l.name.toLowerCase().includes(q) || (l.code ?? "").toLowerCase().includes(q)) : all;
   if (!rows.length) return <Empty>No licensors match “{q}”.</Empty>;
   return (
@@ -37,6 +39,7 @@ async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchPa
             <th className="px-3 py-2 text-right font-medium">Series</th>
             <th className="px-3 py-2 text-right font-medium">Titles</th>
             <th className="px-3 py-2 text-right font-medium">Archived</th>
+            {canEdit && <th className="px-3 py-2"><span className="sr-only">Edit</span></th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -53,6 +56,11 @@ async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchPa
               <td className="px-3 py-2 text-right tabular-nums text-muted">
                 {l.archived_count ? <Link className="hover:text-accent" href={`/titles-tracker/archived?licensor=${l.id}`}>{fmtNumber(l.archived_count)}</Link> : <Dash />}
               </td>
+              {canEdit && (
+                <td className="px-3 py-2 text-right">
+                  <Link className="text-xs text-muted hover:text-accent" href={`/titles-tracker/licensors/${l.id}/edit`}>Edit</Link>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

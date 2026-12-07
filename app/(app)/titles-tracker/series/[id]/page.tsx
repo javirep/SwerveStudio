@@ -4,6 +4,7 @@ import { getSeries, listTitles } from "@/lib/queries";
 import { int, isUuid, type SearchParams } from "@/lib/params";
 import { Pagination } from "@/components/Pagination";
 import { TitlesTable } from "@/components/TitleBrowser";
+import { EditLink } from "@/components/ingest/EditorsOnly";
 import { Badge, Empty, Field, fmtNumber, PageHeader, Section, TableSkeleton } from "@/components/ui";
 
 export default function SeriesDetailPage({ params, searchParams }: PageProps<"/titles-tracker/series/[id]">) {
@@ -25,6 +26,7 @@ async function SeriesDetail({ params, searchParams }: { params: Promise<{ id: st
       <PageHeader
         title={s.name}
         back={{ href: "/titles-tracker/series", label: "Series" }}
+        action={<Suspense fallback={null}><EditLink href={`/titles-tracker/series/${id}/edit`} /></Suspense>}
         subtitle={`${s.licensor?.name ?? "No licensor"} · ${fmtNumber(s.title_count)} titles${s.archived_count ? ` · ${fmtNumber(s.archived_count)} archived` : ""}`}
       />
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
