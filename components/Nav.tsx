@@ -13,7 +13,10 @@ export const TRACKER_TABS = [
   { href: "/titles-tracker/archived", label: "Archived" },
 ];
 
-const NAV = [{ href: "/titles-tracker/titles", label: "Titles Tracker", sections: TRACKER_TABS.map((t) => t.href) }];
+const NAV = [
+  { href: "/titles-tracker/titles", label: "Titles Tracker", sections: ["/titles-tracker"] },
+  { href: "/schedule", label: "Schedule", sections: ["/schedule"] },
+];
 
 export function NavLinks() {
   const path = usePathname();
