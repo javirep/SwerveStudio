@@ -18,7 +18,7 @@ export const SERIES_SPEC: Spec = {
   release_date: { type: "date" },
   rating: { type: "text", oneOf: RATINGS },
   main_cast: { type: "text" },
-  tags: { type: "textList" },
+  tags: { type: "textList", clearAs: "emptyList" }, // not null in the database
   genres: { type: "textList" }, // Roku genre names, in order
   country: { type: "text", pattern: COUNTRY },
   default_art_filename: { type: "text" },

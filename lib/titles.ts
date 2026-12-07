@@ -25,7 +25,7 @@ export const TITLE_SPEC: Spec = {
   duration_minutes: { type: "number", min: 0 },
   release_date: { type: "date" },
   country_of_origin: { type: "text", pattern: COUNTRY },
-  tags: { type: "textList" },
+  tags: { type: "textList", clearAs: "emptyList" }, // not null in the database
   genres: { type: "textList" }, // Roku genre names, in order
   main_cast: { type: "text" },
   file_path: { type: "text" },

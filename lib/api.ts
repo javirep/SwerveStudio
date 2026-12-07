@@ -69,6 +69,7 @@ export type Field = {
   pattern?: [RegExp, string]; // text / textList items: regex and its description
   oneOf?: readonly string[];
   min?: number; // int / number
+  clearAs?: "emptyList"; // textList: what an update stores when cleared (default null). For not-null list columns.
 };
 export type Spec = Record<string, Field>;
 
@@ -133,7 +134,7 @@ export function validate(body: Record<string, unknown>, spec: Spec, extra: strin
         const list = (items as string[]).map((x) => x.trim()).filter(Boolean);
         const wrong = f.pattern ? list.filter((x) => !f.pattern![0].test(x)) : [];
         if (wrong.length) { bad(`Each item must be ${f.pattern![1]}; not: ${wrong.join(", ")}.`); break; }
-        out[key] = list;
+        if (list.length) out[key] = list; // an empty list counts as "not given"
         break;
       }
     }
@@ -153,7 +154,7 @@ export function validateUpdate(body: Record<string, unknown>, spec: Spec, extra:
   for (const key of Object.keys(body)) {
     if (!(key in spec) || key in values || key in errors) continue;
     if (spec[key].required) errors[key] = "Required.";
-    else values[key] = spec[key].type === "textList" ? [] : null;
+    else values[key] = spec[key].clearAs === "emptyList" ? [] : null;
   }
   return { values, errors };
 }
