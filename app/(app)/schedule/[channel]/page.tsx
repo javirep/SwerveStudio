@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ScheduleCalendar, ScheduleLegend, ScheduleSkeleton } from "@/components/ScheduleCalendar";
@@ -34,6 +35,7 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
   const [{ channel }, sp] = await Promise.all([params, searchParams]);
   if (!isChannel(channel)) notFound();
   const slug: ChannelSlug = channel;
+  await io(); // "this week" and the now-line use the current time, so read it per request, not at prerender
   const now = new Date().toISOString();
   const thisWeek = mondayOf(etDate(now));
   const earliest = addDays(thisWeek, -7 * WEEKS_BACK);
