@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addDays, etDate, etMinutes, type AgeClass, type Airing } from "@/lib/schedule";
+import { addDays, etDate, etMinutes, type AgeClass, type Airing } from "@/lib/schedule-time";
 
 // Week calendar (Eastern Time), like Frequency Studio's: a column per day, each airing as a block sized by its duration.
 const HOUR = 56; // px per hour

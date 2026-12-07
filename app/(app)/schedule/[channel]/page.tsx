@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ScheduleCalendar, ScheduleLegend, ScheduleSkeleton } from "@/components/ScheduleCalendar";
+import { ScheduleSkeleton } from "@/components/ScheduleCalendar";
+import { FilteredSchedule, ShowFilter, WeekLink } from "@/components/ScheduleWeek";
 import { str, type SearchParams } from "@/lib/params";
-import { addDays, CHANNELS, etDate, getWeekSchedule, isChannel, mondayOf, WEEKS_BACK, type AgeClass, type ChannelSlug } from "@/lib/schedule";
+import { addDays, CHANNELS, etDate, getWeekSchedule, isChannel, mondayOf, WEEKS_BACK, type ChannelSlug } from "@/lib/schedule";
 
 export async function generateMetadata({ params }: PageProps<"/schedule/[channel]">): Promise<Metadata> {
   const { channel } = await params;
@@ -49,8 +49,6 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
   // Days we have data for: the public file, plus earlier days when Studio's API answered.
   const available = { from: schedule.past === "studio" ? monday : epgFrom, to: etDate(schedule.epg.to) };
   const week = schedule.airings;
-  const counts: Partial<Record<AgeClass, number>> = {};
-  for (const a of week) counts[a.ageClass] = (counts[a.ageClass] ?? 0) + 1;
 
   const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const base = `/schedule/${slug}`;
@@ -61,11 +59,12 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          {prev >= earliest && (schedule.past === "studio" || addDays(prev, 6) >= epgFrom) ? <Link href={`${base}?week=${prev}`} className={navCls} aria-label="Previous week">←</Link> : <span className={offCls}>←</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          {prev >= earliest && (schedule.past === "studio" || addDays(prev, 6) >= epgFrom) ? <WeekLink href={`${base}?week=${prev}`} className={navCls} aria-label="Previous week">←</WeekLink> : <span className={offCls}>←</span>}
           <h2 className="min-w-44 text-center text-sm font-semibold">{fmt(monday)} – {fmt(sunday)}</h2>
-          {next <= available.to ? <Link href={`${base}?week=${next}`} className={navCls} aria-label="Next week">→</Link> : <span className={offCls}>→</span>}
-          {monday !== thisWeek && <Link href={base} className="text-sm text-muted hover:text-accent">This week</Link>}
+          {next <= available.to ? <WeekLink href={`${base}?week=${next}`} className={navCls} aria-label="Next week">→</WeekLink> : <span className={offCls}>→</span>}
+          {monday !== thisWeek && <WeekLink href={base} className="text-sm text-muted hover:text-accent">This week</WeekLink>}
+          <ShowFilter airings={week} />
         </div>
         <p className="text-xs text-muted">
           Eastern Time · Frequency schedule as of {new Date(schedule.epg.fetchedAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET
@@ -80,13 +79,12 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
       {schedule.past === "studio" && week.length === 0 && (
         <p className="rounded-md bg-subtle px-3 py-2 text-sm text-muted">Frequency has nothing scheduled on this channel this week.</p>
       )}
-      <ScheduleLegend counts={counts} />
       <p className="text-xs text-muted">
         Age = air date − release date (Titles Tracker, or Frequency&apos;s publish date for videos not in the tracker yet).
         Past days come from Frequency Studio; upcoming days from Frequency&apos;s public schedule.
         &ldquo;Channel licensor&rdquo; is {CHANNELS[slug].primaryLicensor}. Hover a program for details; programs in the tracker open their title.
       </p>
-      <ScheduleCalendar airings={week} monday={monday} available={available} now={now} />
+      <FilteredSchedule airings={week} monday={monday} available={available} now={now} />
     </div>
   );
 }
