@@ -115,8 +115,8 @@ function Block({ seg }: { seg: Segment }) {
         <span className="shrink-0 text-[10px] text-muted">{seg.continued ? "cont." : time(a.start)}</span>
         {age && <span className="ml-auto shrink-0 text-[10px] font-semibold">{age}</span>}
       </div>
-      {height >= 28 && <div className="truncate font-medium">{a.title}</div>}
-      {height >= 42 && a.series && <div className="truncate text-[10px] text-muted">{a.series}</div>}
+      {height >= 28 && <div className="truncate font-medium text-foreground">{a.series || a.title}</div>}
+      {height >= 42 && a.series && a.title !== a.series && <div className="truncate text-[10px] text-muted">{a.title}</div>}
     </>
   );
   const props = { className: cls, style: { top, height }, title: describe(a) };
