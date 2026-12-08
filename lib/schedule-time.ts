@@ -4,6 +4,7 @@ export const CHANNELS = {
   // Listed alphabetically: this is the order of the channel dropdown. name = Frequency's channel name.
   "meidas-touch": { slug: "meidas-touch", name: "Meidas Touch Network", frequencyId: 1742, primaryLicensor: "Meidas Touch Network" },
   "swerve-sports-talk": { slug: "swerve-sports-talk", name: "Swerve Sports Talk", frequencyId: 1724, primaryLicensor: "Swerve" },
+  bulwark: { slug: "bulwark", name: "The Bulwark", frequencyId: 1743, primaryLicensor: "Bulwark" },
   "don-lemon": { slug: "don-lemon", name: "The Don Lemon Channel", frequencyId: 1741, primaryLicensor: "Don Lemon" },
   "prof-g": { slug: "prof-g", name: "The Prof G Channel", frequencyId: 1562, primaryLicensor: "Prof G Media" },
 } as const;

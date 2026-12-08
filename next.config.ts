@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
       { source: "/titles-tracker", destination: "/titles-tracker/titles", permanent: false },
       // The Schedule opens on the Don Lemon channel.
       { source: "/schedule", destination: "/schedule/don-lemon", permanent: false },
-      { source: "/schedule/bulwark", destination: "/schedule/don-lemon", permanent: false },
       { source: "/TitlesTracker/:path*", destination: "/titles-tracker/:path*", permanent: true },
       // Old URLs from before the tracker had its own path segment.
       ...["titles", "series", "licensors", "archived"].flatMap((tab) => [
