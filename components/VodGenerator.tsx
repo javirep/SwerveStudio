@@ -178,8 +178,14 @@ export function VodGenerator({ templates, types, initial, initialFilters, platfo
           {onlySelected ? "Show search results" : "Show selected"}
         </button>
         <button type="button" className={btn} disabled={!selected.size} onClick={() => { setSelected(new Map()); setOnlySelected(false); }}>Clear selection</button>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <select aria-label="Template" className={`${inputCls} w-64`} value={template} onChange={(e) => setTemplate(e.target.value)}>
+        {/* Template and Generate stay side by side (the shared input style is full width, so not used here). */}
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <select
+            aria-label="Template"
+            className="w-64 min-w-0 max-w-full rounded-md border border-line bg-background px-3 py-1.5 text-sm outline-none focus:border-accent"
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+          >
             <option value="">Choose a template…</option>
             <optgroup label="Avails">{groups.avails.map((t) => <option key={t.id} value={t.id}>{t.label} (.{t.format})</option>)}</optgroup>
             <optgroup label="MDUs">{groups.mdu.map((t) => <option key={t.id} value={t.id}>{t.label} (.{t.format})</option>)}</optgroup>
@@ -188,7 +194,7 @@ export function VodGenerator({ templates, types, initial, initialFilters, platfo
             type="button"
             disabled={!template || !selected.size || busy}
             onClick={generate}
-            className="flex items-center gap-2 rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="flex shrink-0 items-center gap-2 rounded-md bg-accent px-4 py-1.5 text-sm font-medium whitespace-nowrap text-white hover:opacity-90 disabled:opacity-50"
           >
             {busy && <span className="size-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />}
             {busy ? "Generating…" : "Generate file"}
