@@ -1,39 +1,35 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CHANNELS } from "@/lib/schedule-time";
 
-const TABS = [
-  { href: "/schedule/don-lemon", label: "Don Lemon" },
-  { href: "/schedule/bulwark", label: "The Bulwark" },
-];
+const OPTIONS = Object.values(CHANNELS);
+const selectCls = "min-w-56 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium";
 
-// Channel switcher on the Schedule page.
+// Channel switcher on the Schedule page. Keeps the week; the show filter is per channel, so it's dropped.
 export function ScheduleTabs() {
-  const path = usePathname();
-  return <Tabs active={(href) => path === href} />;
+  const router = useRouter();
+  const current = usePathname().split("/")[2] ?? "";
+  const week = useSearchParams().get("week");
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-muted">Channel</span>
+      <select
+        value={current}
+        onChange={(e) => router.push(`/schedule/${e.target.value}${week ? `?week=${week}` : ""}`)}
+        className={selectCls}
+      >
+        {OPTIONS.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+      </select>
+    </label>
+  );
 }
 
 export function ScheduleTabsFallback() {
-  return <Tabs active={() => false} />;
-}
-
-function Tabs({ active }: { active: (href: string) => boolean }) {
   return (
-    <div role="tablist" aria-label="Channel" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-1">
-      {TABS.map((t) => {
-        const on = active(t.href);
-        return (
-          <Link
-            key={t.href} href={t.href} role="tab" aria-selected={on}
-            className={`rounded-md px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors ${
-              on ? "bg-accent font-medium text-white shadow-sm" : "text-muted hover:bg-subtle hover:text-foreground"
-            }`}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </div>
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-muted">Channel</span>
+      <select disabled className={selectCls}><option>Loading…</option></select>
+    </label>
   );
 }

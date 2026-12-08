@@ -2,7 +2,7 @@ import "server-only";
 import { requireUser } from "./auth";
 import { db } from "./db";
 import { frequencyConfigured, frequencyGet } from "./frequency";
-import { addDays, daysBetween, etDate, etMinutes, type AgeClass, type Airing } from "./schedule-time";
+import { addDays, CHANNELS, daysBetween, etDate, etMinutes, type AgeClass, type Airing, type ChannelSlug } from "./schedule-time";
 
 export * from "./schedule-time";
 
@@ -15,12 +15,6 @@ export * from "./schedule-time";
 // Release date and licensor come from the tracker (videoIdPartner = Title GUID); for videos not in the
 // tracker yet, the release date is Frequency's publish date and the licensor comes from the series name.
 
-export const CHANNELS = {
-  "don-lemon": { slug: "don-lemon", name: "Don Lemon", frequencyId: 1741, primaryLicensor: "Don Lemon" },
-  bulwark: { slug: "bulwark", name: "The Bulwark", frequencyId: 1743, primaryLicensor: "Bulwark" },
-} as const;
-export type ChannelSlug = keyof typeof CHANNELS;
-export const isChannel = (s: string): s is ChannelSlug => s in CHANNELS;
 
 
 type EpgItem = {
