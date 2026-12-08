@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { getSeries, listTitles } from "@/lib/queries";
 import { int, isUuid, type SearchParams } from "@/lib/params";
 import { Pagination } from "@/components/Pagination";
-import { TitlesTable } from "@/components/TitleBrowser";
+import { bulkPlatforms, TitlesTable } from "@/components/TitleBrowser";
+import { BulkStatusBar } from "@/components/BulkStatusBar";
+import { PlatformSummary } from "@/components/PlatformSummary";
 import { EditLink } from "@/components/ingest/EditorsOnly";
 import { Badge, Empty, Field, fmtNumber, PageHeader, Section, TableSkeleton } from "@/components/ui";
 
@@ -18,7 +20,7 @@ export default function SeriesDetailPage({ params, searchParams }: PageProps<"/t
 async function SeriesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
-  const [s, titles] = await Promise.all([getSeries(id), listTitles("titles", { series: id, page: int(sp, "page") })]);
+  const [s, titles, platforms] = await Promise.all([getSeries(id), listTitles("titles", { series: id, page: int(sp, "page") }), bulkPlatforms()]);
   if (!s) notFound();
 
   return (
@@ -59,8 +61,16 @@ async function SeriesDetail({ params, searchParams }: { params: Promise<{ id: st
         </Section>
       </div>
 
+      <h2 className="mb-2 text-sm font-semibold">Platforms</h2>
+      <div className="mb-6">
+        <Suspense fallback={<TableSkeleton rows={4} />}>
+          <PlatformSummary seriesId={id} totalTitles={s.title_count} />
+        </Suspense>
+      </div>
+
       <h2 className="mb-2 text-sm font-semibold">Titles</h2>
-      {titles.rows.length === 0 ? <Empty>No active titles in this series.</Empty> : <TitlesTable rows={titles.rows} basePath="/titles-tracker/titles" hideSeries />}
+      {platforms && titles.rows.length > 0 && <div className="mb-3"><BulkStatusBar formId="bulk-status" platforms={platforms} /></div>}
+      {titles.rows.length === 0 ? <Empty>No active titles in this series.</Empty> : <TitlesTable rows={titles.rows} basePath="/titles-tracker/titles" hideSeries selectForm={platforms ? "bulk-status" : undefined} />}
       <Pagination basePath={`/titles-tracker/series/${id}`} sp={sp} page={titles.page} total={titles.total} />
     </>
   );

@@ -10,6 +10,7 @@ export const TRACKER_TABS = [
   { href: "/titles-tracker/titles", label: "Titles" },
   { href: "/titles-tracker/series", label: "Series" },
   { href: "/titles-tracker/licensors", label: "Licensors" },
+  { href: "/titles-tracker/platforms", label: "Platforms" },
   { href: "/titles-tracker/archived", label: "Archived" },
 ];
 

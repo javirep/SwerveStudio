@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { VOD_ROWS } from "@/lib/vod/rows";
+import { BulkStatusBar, type PlatformOption } from "./BulkStatusBar";
 
 // Avails / MDU generator: search titles, keep a selection across searches, generate a file with /api/vod/generate.
 
@@ -10,12 +11,23 @@ type Template = { id: string; platform: string; kind: "avails" | "mdu"; label: s
 type Row = {
   id: string; title: string; type: string | null; licensor: string | null; series: string | null;
   season: number | null; episode: number | null; release_date: string | null;
-  rights_start: string | null; rights_end: string | null; territories: string[];
+  rights_start: string | null; rights_end: string | null; territories: string[]; platform_status: string | null;
 };
 type Problem = { title: string; field: string; message: string };
-type Filters = { licensor: string; series: string; title: string; type: string; ids: string };
+export type VodFilters = { licensor: string; series: string; title: string; type: string; ids: string; platform: string; status: string };
+type Filters = VodFilters;
 
-const EMPTY: Filters = { licensor: "", series: "", title: "", type: "", ids: "" };
+const EMPTY: Filters = { licensor: "", series: "", title: "", type: "", ids: "", platform: "", status: "" };
+const slugOf = (platform: string) => platform.toLowerCase().replace(/\s+/g, "-");
+
+// Suggested status after generating a file: avails sent for Roku avails, delivered for MDUs (when the platform has it).
+function suggestedStatus(t: Template | undefined, platforms: PlatformOption[]): { platform?: string; status?: string } {
+  if (!t) return {};
+  const p = platforms.find((x) => x.slug === slugOf(t.platform));
+  if (!p) return {};
+  const want = t.kind === "avails" ? "avails_sent" : "delivered";
+  return { platform: p.slug, status: p.statuses.some((s) => s.code === want) ? want : undefined };
+}
 
 const inputCls = "w-full rounded-md border border-line bg-background px-3 py-1.5 text-sm outline-none focus:border-accent";
 const btn = "rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent hover:text-accent disabled:opacity-50 disabled:hover:border-line disabled:hover:text-current";
@@ -31,10 +43,11 @@ function download(name: string, blob: Blob) {
 }
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
 
-export function VodGenerator({ templates, types, initial }: {
-  templates: Template[]; types: string[]; initial: { rows: Row[]; total: number };
+export function VodGenerator({ templates, types, initial, initialFilters, platforms, canEdit }: {
+  templates: Template[]; types: string[]; initial: { rows: Row[]; total: number }; initialFilters: Filters;
+  platforms: PlatformOption[]; canEdit: boolean;
 }) {
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [filters, setFilters] = useState<Filters>(initialFilters);
   const [rows, setRows] = useState<Row[]>(initial.rows);
   const [total, setTotal] = useState(initial.total);
   const [offset, setOffset] = useState(0);
@@ -47,13 +60,14 @@ export function VodGenerator({ templates, types, initial }: {
   const [result, setResult] = useState<{ file: string; titles: number; problems: Problem[] } | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
 
-  const [applied, setApplied] = useState<Filters>(EMPTY);
+  const [applied, setApplied] = useState<Filters>(initialFilters);
   const [perPage, setPerPage] = useState(VOD_ROWS[0]);
 
   // The first 100 titles come from the server (initial); searches fetch /api/vod/titles.
   const load = useCallback(async (f: Filters, limit: number, from: number) => {
     const p = new URLSearchParams({ limit: String(limit), offset: String(from) });
-    for (const k of ["licensor", "series", "title", "type"] as const) if (f[k].trim()) p.set(k, f[k].trim());
+    for (const k of ["licensor", "series", "title", "type", "platform"] as const) if (f[k].trim()) p.set(k, f[k].trim());
+    if (f.platform && f.status) p.set("status", f.status);
     const ids = f.ids.split(/[\s,]+/).filter(Boolean);
     if (ids.length) p.set("ids", ids.join(","));
     try {
@@ -137,7 +151,20 @@ export function VodGenerator({ templates, types, initial }: {
             {types.map((t) => <option key={t}>{t}</option>)}
           </select>
         </label>
-        <label className="text-xs text-muted sm:col-span-2 lg:col-span-2">Title GUIDs<textarea rows={1} className={`${inputCls} mt-1 resize-y`} value={filters.ids} onChange={set("ids")} placeholder="Paste GUIDs, separated by spaces or new lines" /></label>
+        <label className="text-xs text-muted lg:col-span-1">Platform
+          <select className={`${inputCls} mt-1`} value={filters.platform} onChange={(e) => setFilters((f) => ({ ...f, platform: e.target.value, status: "" }))}>
+            <option value="">Any</option>
+            {platforms.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-muted lg:col-span-1">Status on platform
+          <select className={`${inputCls} mt-1`} value={filters.status} onChange={set("status")} disabled={!filters.platform}>
+            <option value="">{filters.platform ? "Any (show column)" : "Pick a platform"}</option>
+            {platforms.find((p) => p.slug === filters.platform)?.statuses.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
+            {filters.platform && <option value="untracked">Not tracked</option>}
+          </select>
+        </label>
+        <label className="text-xs text-muted sm:col-span-2 lg:col-span-6">Title GUIDs<textarea rows={1} className={`${inputCls} mt-1 resize-y`} value={filters.ids} onChange={set("ids")} placeholder="Paste GUIDs, separated by spaces or new lines" /></label>
         <div className="flex gap-2 sm:col-span-2 lg:col-span-6">
           <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-white hover:opacity-90">Search</button>
           <button type="button" className={btn} onClick={() => { setFilters(EMPTY); search(EMPTY); }}>Clear filters</button>
@@ -168,6 +195,21 @@ export function VodGenerator({ templates, types, initial }: {
           </button>
         </div>
       </div>
+
+      {canEdit && selected.size > 0 && (
+        <div className="rounded-lg border border-line bg-surface px-3 py-2">
+          <p className="mb-1.5 text-xs text-muted">{result ? "Mark the titles you just sent:" : "Set a platform status for the selected titles:"}</p>
+          <BulkStatusBar
+            key={`${template}:${result?.file ?? ""}`}
+            formId="vod-status"
+            platforms={platforms}
+            titleIds={[...selected.keys()]}
+            source="vod"
+            defaults={suggestedStatus(templates.find((t) => t.id === template), platforms)}
+            compact
+          />
+        </div>
+      )}
 
       {genError && <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">{genError}</p>}
       {result && (
@@ -203,15 +245,16 @@ export function VodGenerator({ templates, types, initial }: {
               <th className="px-2 py-2 font-medium">Released</th>
               <th className="px-2 py-2 font-medium">Rights</th>
               <th className="px-2 py-2 font-medium">Territories</th>
+              {applied.platform && <th className="px-2 py-2 font-medium">{platforms.find((p) => p.slug === applied.platform)?.name ?? "Platform"}</th>}
             </tr>
           </thead>
           <tbody>
             {loading && !onlySelected ? (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-muted">Loading titles…</td></tr>
+              <tr><td colSpan={10} className="px-3 py-8 text-center text-muted">Loading titles…</td></tr>
             ) : loadError && !onlySelected ? (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-red-600">{loadError}</td></tr>
+              <tr><td colSpan={10} className="px-3 py-8 text-center text-red-600">{loadError}</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-muted">No titles match.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-8 text-center text-muted">No titles match.</td></tr>
             ) : (
               shown.map((r) => {
                 const on = selected.has(r.id);
@@ -231,6 +274,7 @@ export function VodGenerator({ templates, types, initial }: {
                       {r.rights_start || r.rights_end ? `${r.rights_start ?? "?"} → ${r.rights_end ?? "?"}` : "No deal"}
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-muted">{r.territories.join(", ") || "—"}</td>
+                    {applied.platform && <td className={`px-2 py-1.5 whitespace-nowrap ${r.platform_status ? "" : "text-muted"}`}>{r.platform_status ?? "Not tracked"}</td>}
                   </tr>
                 );
               })

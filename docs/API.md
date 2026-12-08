@@ -104,6 +104,42 @@ This is a soft delete: the record gets `deleted_at` and `deleted_by` and disappe
 
 A series can't be deleted while it has titles, and a licensor can't be deleted while it has series or titles (**409**). Delete those first.
 
+## Platform status
+
+Where each title is on each VOD platform (Roku, Sling, Fubo, Pluto, Tubi, Xumo, Amazon, Vizio, FSN, RSC, Future Today, Frequency). Each platform has its own statuses, in workflow order. A title with no status on a platform is "not tracked" there. Every change is kept in a history, with who made it and from where (`app`, `api`, `vod`, `import`).
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/platforms` | the platforms and their statuses (`code`, `label`), in order |
+| GET | `/api/titles/:id/platforms` | a title's status on every platform, plus its history |
+| PATCH | `/api/platform-status` | sets one platform's status for many titles (editor role, or the API key) |
+
+### PATCH /api/platform-status
+
+| Field | Rules |
+|---|---|
+| `platform` | required: slug or name, e.g. `roku` |
+| `status` | required: status code or label (e.g. `avails_sent` or `"Avails Sent"`), or `null` to stop tracking |
+| `title_ids` | required: Title GUIDs (up to 5,000) |
+| `platform_ref` | optional: the platform's own id for the title |
+| `live_on`, `removed_on` | optional: YYYY-MM-DD |
+| `notes` | optional, up to 1,000 characters |
+
+Optional fields are only changed when sent; an empty value clears them. Returns `{ "data": { "platform", "status", "updated" } }`.
+
+```bash
+curl -X PATCH https://swervestudio.vercel.app/api/platform-status \
+  -H "Authorization: Bearer $STUDIO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"platform":"roku","status":"avails_sent","title_ids":["<title GUID>"]}'
+```
+
+`GET /api/vod/titles` also filters by platform status: `?platform=roku&status=avails_sent`, or `status=untracked` for titles with no status there.
+
+**Importing from the Master Tracker.** `npm run import:platform-status` (add `-- --dry-run` to preview) reads the Titles tab's platform columns. The sheet is only read.
+- Values are matched to statuses by label. Unknown values are added as new statuses.
+- Re-running it updates only statuses that came from earlier imports; changes made in the app or API are kept.
+- A status removed in the app comes back if the sheet still has a value for it.
+
 ## VOD avails and MDUs
 
 Generate a platform's avails or MDU (metadata update) file for a set of titles. These are the same files as the VOD page (`/vod`), with the templates from next_vod_master_sync. Nothing is written anywhere.

@@ -6,6 +6,7 @@ import { Badge, Field, fmtDuration, PageHeader, Section, seasonEpisode } from ".
 import { dealLabel } from "@/lib/deals";
 import { Suspense } from "react";
 import { EditLink } from "./ingest/EditorsOnly";
+import { PlatformsBox, TitlePlatforms } from "./TitlePlatforms";
 
 // Awaits params, so it must be rendered inside <Suspense>.
 export async function TitleDetailView({ source, params }: { source: TitleSource; params: Promise<{ id: string }> }) {
@@ -67,6 +68,13 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
           <Field label="Title GUID"><span className="font-mono text-xs">{t.id}</span></Field>
         </Section>
       </div>
+      {!archived && (
+        <div className="mt-4">
+          <Suspense fallback={<PlatformsBox><p className="text-sm text-muted">Loading platforms…</p></PlatformsBox>}>
+            <TitlePlatforms titleId={t.id} />
+          </Suspense>
+        </div>
+      )}
     </>
   );
 }
