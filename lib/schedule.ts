@@ -223,3 +223,52 @@ async function trackerInfo(items: EpgItem[]) {
     seriesLicensor: new Map(seriesNames.flatMap((n, i) => (seriesRows[i] ? [[n.toLowerCase(), lic(seriesRows[i]!.licensor_id)] as const] : []))),
   };
 }
+
+// ── Recent episodes ─────────────────────────────────────────────────────────
+export type RecentTitle = {
+  id: string; title: string; series: string | null; season: number | null; episode: number | null;
+  releaseDate: string | null; licensor: string | null;
+};
+
+// The newest titles available to a channel, per the tracker: titles of the series that air on the channel this
+// week, plus everything from the channel's own licensor. Released by the end of the week shown (so past weeks list
+// what was new then), newest first.
+export async function recentChannelTitles(slug: ChannelSlug, airings: Airing[], until: string, limit = 25): Promise<RecentTitle[]> {
+  await requireUser();
+  const ids = [...new Set(airings.map((a) => a.titleId).filter((x): x is string => !!x))];
+  const [seriesRes, licRes] = await Promise.all([
+    ids.length ? db().from("titles").select("series_id").in("id", ids.slice(0, 500)).not("series_id", "is", null) : { data: [], error: null },
+    db().from("licensors").select("id").ilike("name", CHANNELS[slug].primaryLicensor).is("deleted_at", null).limit(1),
+  ]);
+  if (seriesRes.error) throw new Error(seriesRes.error.message);
+  if (licRes.error) throw new Error(licRes.error.message);
+  const seriesIds = [...new Set((seriesRes.data ?? []).map((r) => r.series_id as string))];
+  const licensorId = licRes.data?.[0]?.id as string | undefined;
+  const or = [seriesIds.length && `series_id.in.(${seriesIds.join(",")})`, licensorId && `licensor_id.eq.${licensorId}`].filter(Boolean).join(",");
+  if (!or) return [];
+
+  const { data, error } = await db()
+    .from("titles")
+    .select("id, title, series_id, season_number, episode_number, release_date, licensor:licensors(name)")
+    .is("deleted_at", null)
+    .or(or)
+    .lte("release_date", until)
+    .order("release_date", { ascending: false })
+    .order("episode_number", { ascending: false, nullsFirst: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as {
+    id: string; title: string; series_id: string | null; season_number: number | null; episode_number: number | null;
+    release_date: string | null; licensor: { name: string } | null;
+  }[];
+  const sIds = [...new Set(rows.map((r) => r.series_id).filter((x): x is string => !!x))];
+  const names = new Map<string, string>();
+  if (sIds.length) {
+    const r = await db().from("series").select("id, name").in("id", sIds);
+    for (const s of r.data ?? []) names.set(s.id as string, s.name as string);
+  }
+  return rows.map((r) => ({
+    id: r.id, title: r.title, series: r.series_id ? names.get(r.series_id) ?? null : null,
+    season: r.season_number, episode: r.episode_number, releaseDate: r.release_date?.slice(0, 10) ?? null, licensor: r.licensor?.name ?? null,
+  }));
+}

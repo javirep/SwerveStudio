@@ -90,8 +90,9 @@ function Details({ hover }: { hover: Hover }) {
   );
 }
 
-export function ScheduleCalendar({ airings, monday, available, now }: {
+export function ScheduleCalendar({ airings, monday, available, now, highlight }: {
   airings: Airing[]; monday: string; available: { from: string; to: string }; now: string;
+  highlight?: string | null; // tracker title id: its airings stand out, the rest fade
 }) {
   const days = DAY_NAMES.map((_, i) => addDays(monday, i));
   const byDay = segmentsByDay(airings, days);
@@ -108,7 +109,7 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
 
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <div className="grid min-w-[920px] grid-cols-[52px_repeat(7,minmax(0,1fr))]">
+      <div className="grid min-w-[860px] grid-cols-[52px_repeat(7,minmax(0,1fr))]">
         {/* Day headers */}
         <div className="sticky top-0 border-b border-line" />
         {days.map((d, i) => (
@@ -138,7 +139,7 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
               {outside && segs.length === 0 && (
                 <p className="absolute inset-x-2 top-4 text-center text-xs text-muted">Not in Frequency&apos;s schedule data</p>
               )}
-              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} onHover={setHover} />)}
+              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} onHover={setHover} highlight={highlight} />)}
               {d === today && (
                 <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-500" style={{ top: nowTop }}>
                   <span className="absolute -top-1 -left-1 size-2 rounded-full bg-red-500" />
@@ -153,13 +154,15 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
   );
 }
 
-function Block({ seg, onHover }: { seg: Segment; onHover: (h: Hover | null) => void }) {
+function Block({ seg, onHover, highlight }: { seg: Segment; onHover: (h: Hover | null) => void; highlight?: string | null }) {
   const { airing: a } = seg;
   const top = (seg.top / 60) * HOUR;
   const height = Math.max(((seg.bottom - seg.top) / 60) * HOUR, 2);
   const style = AGE_STYLES[a.ageClass];
   const age = a.kind === "vod" && a.ageDays !== null ? `${a.ageDays}d` : a.kind === "live" ? "LIVE" : a.kind === "premiere" ? "NEW" : null;
-  const cls = `absolute inset-x-0.5 overflow-hidden rounded-sm border-l-[3px] px-1.5 text-[11px] leading-tight text-foreground transition-colors ${style.block}`;
+  const match = highlight ? seg.airing.titleId === highlight : null;
+  const cls = `absolute inset-x-0.5 overflow-hidden rounded-sm border-l-[3px] px-1.5 text-[11px] leading-tight text-foreground transition-[opacity,box-shadow] ${style.block} ${
+    match ? "z-20 shadow-lg ring-2 ring-accent ring-offset-1 ring-offset-surface" : match === false ? "opacity-25" : ""}`;
   const content = height >= 16 && (
     <>
       <div className="flex items-baseline gap-1 pt-0.5">

@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { ScheduleCalendar, ScheduleLegend } from "@/components/ScheduleCalendar";
 import type { AgeClass, Airing } from "@/lib/schedule-time";
+
+// The newest titles available to the channel (lib/schedule.ts recentChannelTitles).
+export type RecentTitle = {
+  id: string; title: string; series: string | null; season: number | null; episode: number | null;
+  releaseDate: string | null; licensor: string | null;
+};
 
 // The show filter lives in the URL (?show=...) so it survives week changes and reloads. It's applied here in the
 // browser, so picking a show doesn't fetch the week from Frequency again.
@@ -48,8 +54,11 @@ export function ShowFilter({ airings }: { airings: Airing[] }) {
   );
 }
 
-export function FilteredSchedule({ airings, ...calendar }: Omit<ComponentProps<typeof ScheduleCalendar>, "airings"> & { airings: Airing[] }) {
+export function FilteredSchedule({ airings, recent, ...calendar }: Omit<ComponentProps<typeof ScheduleCalendar>, "airings" | "highlight"> & {
+  airings: Airing[]; recent: RecentTitle[];
+}) {
   const show = useShow();
+  const [hovered, setHovered] = useState<string | null>(null);
   const shown = show ? airings.filter((a) => showOf(a) === show) : airings;
   const counts: Partial<Record<AgeClass, number>> = {};
   for (const a of shown) counts[a.ageClass] = (counts[a.ageClass] ?? 0) + 1;
@@ -59,8 +68,55 @@ export function FilteredSchedule({ airings, ...calendar }: Omit<ComponentProps<t
       {show && shown.length === 0 && (
         <p className="rounded-md bg-subtle px-3 py-2 text-sm text-muted">&ldquo;{show}&rdquo; doesn&apos;t air this week.</p>
       )}
-      <ScheduleCalendar airings={shown} {...calendar} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <ScheduleCalendar airings={shown} highlight={hovered} {...calendar} />
+        <RecentEpisodes recent={recent} airings={shown} onHover={setHovered} />
+      </div>
     </>
+  );
+}
+
+// Newest titles for the channel. Hovering one highlights its airings in the calendar.
+function RecentEpisodes({ recent, airings, onHover }: { recent: RecentTitle[]; airings: Airing[]; onHover: (id: string | null) => void }) {
+  const aired = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of airings) if (a.titleId) m.set(a.titleId, (m.get(a.titleId) ?? 0) + 1);
+    return m;
+  }, [airings]);
+  return (
+    <aside className="rounded-lg border border-line bg-surface xl:sticky xl:top-20" onMouseLeave={() => onHover(null)}>
+      <h3 className="border-b border-line px-3 py-2 text-sm font-semibold">Recent episodes</h3>
+      {recent.length === 0 ? (
+        <p className="px-3 py-4 text-xs text-muted">No titles in the tracker for this channel yet.</p>
+      ) : (
+        <ol className="max-h-[70vh] divide-y divide-line overflow-y-auto">
+          {recent.map((t) => {
+            const n = aired.get(t.id) ?? 0;
+            const se = t.season != null && t.episode != null ? `S${t.season}E${t.episode}` : null;
+            return (
+              <li key={t.id}>
+                <Link
+                  href={`/titles-tracker/titles/${t.id}`}
+                  onMouseEnter={() => onHover(t.id)}
+                  onFocus={() => onHover(t.id)}
+                  onBlur={() => onHover(null)}
+                  className="block px-3 py-2 hover:bg-subtle/60 focus:bg-subtle/60 focus:outline-none"
+                >
+                  <span className="line-clamp-2 text-xs font-medium">{t.title}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                    <span className="truncate">{[t.series ?? t.licensor, se].filter(Boolean).join(" · ")}</span>
+                    <span className="ml-auto shrink-0 tabular-nums">{t.releaseDate?.slice(5).replace("-", "/")}</span>
+                  </span>
+                  <span className={`mt-1 inline-block rounded px-1.5 py-px text-[10px] ${n ? "bg-accent/10 text-accent" : "bg-subtle text-muted"}`}>
+                    {n ? `${n}× this week` : "Not scheduled this week"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </aside>
   );
 }
 
