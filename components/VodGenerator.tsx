@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { VOD_ROWS } from "@/lib/vod/rows";
 
 // Avails / MDU generator: search titles, keep a selection across searches, generate a file with /api/vod/generate.
 
@@ -15,6 +16,7 @@ type Problem = { title: string; field: string; message: string };
 type Filters = { licensor: string; series: string; title: string; type: string; ids: string };
 
 const EMPTY: Filters = { licensor: "", series: "", title: "", type: "", ids: "" };
+
 const inputCls = "w-full rounded-md border border-line bg-background px-3 py-1.5 text-sm outline-none focus:border-accent";
 const btn = "rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent hover:text-accent disabled:opacity-50 disabled:hover:border-line disabled:hover:text-current";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -30,11 +32,12 @@ function download(name: string, blob: Blob) {
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
 
 export function VodGenerator({ templates, types, initial }: {
-  templates: Template[]; types: string[]; initial: { rows: Row[]; truncated: boolean };
+  templates: Template[]; types: string[]; initial: { rows: Row[]; total: number };
 }) {
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [rows, setRows] = useState<Row[]>(initial.rows);
-  const [truncated, setTruncated] = useState(initial.truncated);
+  const [total, setTotal] = useState(initial.total);
+  const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Map<string, Row>>(new Map());
@@ -44,9 +47,12 @@ export function VodGenerator({ templates, types, initial }: {
   const [result, setResult] = useState<{ file: string; titles: number; problems: Problem[] } | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
 
-  // The first 500 titles come from the server (initial); searches fetch /api/vod/titles.
-  const load = useCallback(async (f: Filters) => {
-    const p = new URLSearchParams({ limit: "500" });
+  const [applied, setApplied] = useState<Filters>(EMPTY);
+  const [perPage, setPerPage] = useState(VOD_ROWS[0]);
+
+  // The first 100 titles come from the server (initial); searches fetch /api/vod/titles.
+  const load = useCallback(async (f: Filters, limit: number, from: number) => {
+    const p = new URLSearchParams({ limit: String(limit), offset: String(from) });
     for (const k of ["licensor", "series", "title", "type"] as const) if (f[k].trim()) p.set(k, f[k].trim());
     const ids = f.ids.split(/[\s,]+/).filter(Boolean);
     if (ids.length) p.set("ids", ids.join(","));
@@ -55,7 +61,8 @@ export function VodGenerator({ templates, types, initial }: {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
       setRows(body.data);
-      setTruncated(body.truncated);
+      setTotal(body.total);
+      setOffset(body.offset);
       setLoadError(null);
     } catch (e) {
       setLoadError((e as Error).message);
@@ -65,7 +72,10 @@ export function VodGenerator({ templates, types, initial }: {
     }
   }, []);
 
-  const search = (f: Filters) => { setLoading(true); setOnlySelected(false); void load(f); };
+  // A new search or page size starts at page 1; the pager keeps the filters.
+  const search = (f: Filters, limit = perPage, from = 0) => { setApplied(f); setLoading(true); setOnlySelected(false); void load(f, limit, from); };
+  const page = Math.floor(offset / perPage) + 1;
+  const pages = Math.max(1, Math.ceil(total / perPage));
 
   const shown = onlySelected ? [...selected.values()] : rows;
   const allShownSelected = shown.length > 0 && shown.every((r) => selected.has(r.id));
@@ -228,7 +238,32 @@ export function VodGenerator({ templates, types, initial }: {
           </tbody>
         </table>
       </div>
-      {!onlySelected && truncated && <p className="text-xs text-muted">Showing the first 500 matches; narrow the search to see the rest.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+        <span>
+          {onlySelected
+            ? `${selected.size} selected title${selected.size === 1 ? "" : "s"}.`
+            : total === 0 ? "No titles." : `Titles ${(offset + 1).toLocaleString()}–${(offset + rows.length).toLocaleString()} of ${total.toLocaleString()}.`}
+        </span>
+        {!onlySelected && pages > 1 && (
+          <nav aria-label="Pages" className="flex items-center gap-1">
+            <button type="button" className={btn} disabled={loading || page <= 1} onClick={() => search(applied, perPage, 0)} aria-label="First page">«</button>
+            <button type="button" className={btn} disabled={loading || page <= 1} onClick={() => search(applied, perPage, offset - perPage)}>‹ Previous</button>
+            <span className="px-2 tabular-nums">Page {page} of {pages}</span>
+            <button type="button" className={btn} disabled={loading || page >= pages} onClick={() => search(applied, perPage, offset + perPage)}>Next ›</button>
+            <button type="button" className={btn} disabled={loading || page >= pages} onClick={() => search(applied, perPage, (pages - 1) * perPage)} aria-label="Last page">»</button>
+          </nav>
+        )}
+        <label className="flex items-center gap-2">
+          Rows
+          <select
+            className="rounded-md border border-line bg-background px-2 py-1 text-xs"
+            value={perPage}
+            onChange={(e) => { const n = Number(e.target.value); setPerPage(n); search(applied, n); }}
+          >
+            {VOD_ROWS.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      </div>
     </div>
   );
 }

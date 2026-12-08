@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { TITLE_TYPES } from "@/lib/titles";
 import { templateInfo } from "@/lib/vod/generate";
 import { LINK_DAYS } from "@/lib/vod/links";
+import { VOD_ROWS } from "@/lib/vod/rows";
 import { searchVodTitles } from "@/lib/vod/search";
 
 export const metadata: Metadata = { title: "VOD avails & MDUs" };
@@ -29,6 +30,6 @@ export default function VodPage() {
 
 async function Generator() {
   await requireUser();
-  const initial = await searchVodTitles({ limit: 500 });
-  return <VodGenerator templates={templateInfo()} types={[...TITLE_TYPES]} initial={initial} />;
+  const { rows, total } = await searchVodTitles({ limit: VOD_ROWS[0] });
+  return <VodGenerator templates={templateInfo()} types={[...TITLE_TYPES]} initial={{ rows, total }} />;
 }

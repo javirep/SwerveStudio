@@ -111,7 +111,7 @@ Generate a platform's avails or MDU (metadata update) file for a set of titles. 
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/vod/templates` | lists the templates: `id`, `platform`, `kind` (avails / mdu), `label`, `format` (xlsx / csv / xml) |
-| GET | `/api/vod/titles` | finds titles: `licensor`, `series` (name contains), `series_id`, `title`, `type`, `ids` (comma-separated GUIDs), `limit` (default 500, max 2000). Returns `{ data: [...], truncated }`, each with rights dates and territories from its deal. |
+| GET | `/api/vod/titles` | finds titles: `licensor`, `series` (name contains), `series_id`, `title`, `type`, `ids` (comma-separated GUIDs), `limit` (default 500, max 2000), `offset` (for the next pages). Returns `{ data: [...], total, offset, truncated }`, each with rights dates and territories from its deal. |
 | POST | `/api/vod/generate` | generates a file |
 
 Templates: `roku-avails`, `pluto-avails`, `tubi-avails`, `roku-mdu-movies`, `roku-mdu-episodes`, `tubi-mdu-movies`, `tubi-mdu-series`, `tubi-mdu-episodes`, `pluto-mdu-series`, `future-today-mdu-movies`, `future-today-mdu-series`, `frequency-manifest`, `amazon-pv-mrss`, `xumo-rss-episodes`, `xumo-rss-movies`.

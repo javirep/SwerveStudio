@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { unstable_rethrow } from "next/navigation";
 import { getCurrentUser, hasRole } from "./auth";
 import { db } from "./db";
 
@@ -19,6 +20,7 @@ export function handler<C = unknown>(fn: (request: Request, ctx: C) => Promise<R
     try {
       return await fn(request, ctx);
     } catch (e) {
+      unstable_rethrow(e); // Next.js's own signals (e.g. "render this per request") must pass through
       if (e instanceof ApiError) return fail(e.status, e.message, e.details);
       console.error(e);
       return fail(500, "Something went wrong on the server.");
