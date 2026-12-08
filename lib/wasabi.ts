@@ -19,7 +19,7 @@ let client: S3Client | null = null;
 export const wasabiConfigured = () =>
   !!(process.env.WASABI_ACCESS_KEY_ID && process.env.WASABI_SECRET_ACCESS_KEY) || process.env.NODE_ENV !== "production";
 
-function s3(): S3Client {
+export function s3(): S3Client {
   client ??= new S3Client({
     region: REGION,
     endpoint: `https://s3.${REGION}.wasabisys.com`,

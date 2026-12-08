@@ -1,13 +1,13 @@
 # Swerve Studio API
 
-Create, update and delete licensors, series and titles. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
+Create, update and delete licensors, series and titles, and generate VOD avails / MDU files. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
 
 ## Authentication
 
 Either:
 
 - **API key** (scripts, integrations): `Authorization: Bearer <STUDIO_API_KEY>`. The key is the `STUDIO_API_KEY` environment variable (in `.env` locally, and in Vercel → Settings → Environment Variables for the live site). Anyone with the key can create records, so keep it out of chats, code and commits.
-- **Signed-in session** with the **editor** or **admin** role (for the app itself).
+- **Signed-in session** with the **editor** or **admin** role (for the app itself). The read-only VOD endpoints only need a signed-in user (any role).
 
 Requests must send `Content-Type: application/json`.
 
@@ -103,6 +103,49 @@ Fields used in file names can't change, because the files in Wasabi would need r
 This is a soft delete: the record gets `deleted_at` and `deleted_by` and disappears from the app and the API, but stays in the database. To restore it, clear `deleted_at` in Supabase. Deleted names, codes and Sling IDs stay taken.
 
 A series can't be deleted while it has titles, and a licensor can't be deleted while it has series or titles (**409**). Delete those first.
+
+## VOD avails and MDUs
+
+Generate a platform's avails or MDU (metadata update) file for a set of titles. These are the same files as the VOD page (`/vod`), with the templates from next_vod_master_sync. Nothing is written anywhere.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/vod/templates` | lists the templates: `id`, `platform`, `kind` (avails / mdu), `label`, `format` (xlsx / csv / xml) |
+| GET | `/api/vod/titles` | finds titles: `licensor`, `series` (name contains), `series_id`, `title`, `type`, `ids` (comma-separated GUIDs), `limit` (default 500, max 2000). Returns `{ data: [...], truncated }`, each with rights dates and territories from its deal. |
+| POST | `/api/vod/generate` | generates a file |
+
+Templates: `roku-avails`, `pluto-avails`, `tubi-avails`, `roku-mdu-movies`, `roku-mdu-episodes`, `tubi-mdu-movies`, `tubi-mdu-series`, `tubi-mdu-episodes`, `pluto-mdu-series`, `future-today-mdu-movies`, `future-today-mdu-series`, `frequency-manifest`, `amazon-pv-mrss`, `xumo-rss-episodes`, `xumo-rss-movies`.
+
+### POST /api/vod/generate
+
+| Field | Rules |
+|---|---|
+| `template` | required, a template id |
+| `title_ids` | Title GUIDs, in the order the rows should appear (up to 5,000) |
+| `series_id` / `licensor` | instead of `title_ids`: every active title of the series, or of the licensor (name contains), up to 2,000 |
+
+Returns **200** with:
+
+```json
+{ "data": { "file_name": "Swerve-Roku-Avails-2026-12-08-16-13-43.xlsx", "content_type": "...", "titles": 12,
+            "file_base64": "...", "problems": [{ "title": "...", "field": "End Date", "message": "..." }] } }
+```
+
+With `?download=1`, the response is the file itself (`Content-Disposition: attachment`), and the `X-Vod-Problems` header gives the number of problems.
+
+`problems` lists what the platform would likely reject, such as missing required fields, bad formats, rights already ended, or (for XML feeds) files not found in Wasabi. The file is still generated; check the problems before sending it.
+
+Where the data comes from:
+- **Rights start/end and territories:** the title's deal. A title with no deal has no rights dates.
+- **Genres:** the title's genres in order. Frequency and Amazon use the first genre, mapped to their own genre list.
+- **Roku files:** use Roku's own template: its sheet name, headers, column order and instructions row, so data starts on row 3.
+- **XML feeds (Amazon PV, Xumo):** carry signed Wasabi download links for video, captions and art. They are valid for 7 days, so regenerate the feed if a platform pulls it later.
+
+```bash
+curl -X POST https://swervestudio.vercel.app/api/vod/generate \
+  -H "Authorization: Bearer $STUDIO_API_KEY" -H "Content-Type: application/json" \
+  -d '{"template":"roku-avails","series_id":"<series GUID>"}'
+```
 
 ## Errors
 

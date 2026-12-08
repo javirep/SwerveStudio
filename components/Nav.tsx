@@ -16,6 +16,7 @@ export const TRACKER_TABS = [
 const NAV = [
   { href: "/titles-tracker/titles", label: "Titles Tracker", sections: ["/titles-tracker"] },
   { href: "/schedule", label: "Schedule", sections: ["/schedule"] },
+  { href: "/vod", label: "VOD", sections: ["/vod"] },
 ];
 
 export function NavLinks() {

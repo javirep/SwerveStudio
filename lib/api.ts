@@ -32,7 +32,8 @@ export function handler<C = unknown>(fn: (request: Request, ctx: C) => Promise<R
 // - a signed-in Swerve Studio session with the editor or admin role.
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
-export async function authorize(request: Request): Promise<{ by: string }> {
+// role: the least a signed-in user needs (editor for changes; viewer for read-only endpoints like VOD files).
+export async function authorize(request: Request, role: "viewer" | "editor" = "editor"): Promise<{ by: string }> {
   const header = request.headers.get("authorization");
   if (header) {
     const key = process.env.STUDIO_API_KEY;
@@ -42,7 +43,7 @@ export async function authorize(request: Request): Promise<{ by: string }> {
   }
   const user = await getCurrentUser();
   if (!user) throw new ApiError(401, "Sign in or send an API key (Authorization: Bearer <key>).");
-  if (!hasRole(user, "editor")) throw new ApiError(403, "Changing records needs the editor role.");
+  if (!hasRole(user, role)) throw new ApiError(403, role === "editor" ? "Changing records needs the editor role." : `This needs the ${role} role.`);
   return { by: user.email };
 }
 
