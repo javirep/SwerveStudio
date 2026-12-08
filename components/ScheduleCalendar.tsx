@@ -90,15 +90,20 @@ function Details({ hover }: { hover: Hover }) {
   );
 }
 
+// Same program = same tracker title; for airings not in the tracker, same series and title.
+export const programKey = (a: Airing) => a.titleId ?? `${(a.series ?? "").toLowerCase()}|${a.title.toLowerCase()}`;
+
 export function ScheduleCalendar({ airings, monday, available, now, highlight }: {
   airings: Airing[]; monday: string; available: { from: string; to: string }; now: string;
-  highlight?: string | null; // tracker title id: its airings stand out, the rest fade
+  highlight?: string | null; // a program key (programKey, = tracker title id when known): its airings stand out, the rest fade
 }) {
   const days = DAY_NAMES.map((_, i) => addDays(monday, i));
   const byDay = segmentsByDay(airings, days);
   const today = etDate(now);
   const nowTop = (etMinutes(now) / 60) * HOUR;
   const [hover, setHover] = useState<Hover | null>(null);
+  // Hovering a block highlights every airing of the same program, unless the Recent episodes list is driving it.
+  const active = highlight ?? (hover ? programKey(hover.airing) : null);
   // The card is placed once, on hover, so drop it when the page scrolls under it.
   useEffect(() => {
     if (!hover) return;
@@ -139,7 +144,7 @@ export function ScheduleCalendar({ airings, monday, available, now, highlight }:
               {outside && segs.length === 0 && (
                 <p className="absolute inset-x-2 top-4 text-center text-xs text-muted">Not in Frequency&apos;s schedule data</p>
               )}
-              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} onHover={setHover} highlight={highlight} />)}
+              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} onHover={setHover} highlight={active} />)}
               {d === today && (
                 <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-500" style={{ top: nowTop }}>
                   <span className="absolute -top-1 -left-1 size-2 rounded-full bg-red-500" />
@@ -160,7 +165,7 @@ function Block({ seg, onHover, highlight }: { seg: Segment; onHover: (h: Hover |
   const height = Math.max(((seg.bottom - seg.top) / 60) * HOUR, 2);
   const style = AGE_STYLES[a.ageClass];
   const age = a.kind === "vod" && a.ageDays !== null ? `${a.ageDays}d` : a.kind === "live" ? "LIVE" : a.kind === "premiere" ? "NEW" : null;
-  const match = highlight ? seg.airing.titleId === highlight : null;
+  const match = highlight ? programKey(seg.airing) === highlight : null;
   const cls = `absolute inset-x-0.5 overflow-hidden rounded-sm border-l-[3px] px-1.5 text-[11px] leading-tight text-foreground transition-[opacity,box-shadow] ${style.block} ${
     match ? "z-20 shadow-lg ring-2 ring-accent ring-offset-1 ring-offset-surface" : match === false ? "opacity-25" : ""}`;
   const content = height >= 16 && (
