@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { addDays, etDate, etMinutes, type AgeClass, type Airing } from "@/lib/schedule-time";
 
 // Week calendar (Eastern Time), like Frequency Studio's: a column per day, each airing as a block sized by its duration.
@@ -35,17 +38,56 @@ const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
-function describe(a: Airing): string {
-  const lines = [
-    `${time(a.start)} – ${time(a.end)} ET`,
-    a.title,
-    a.series && `${a.series}${a.season != null && a.episode != null ? ` · S${a.season}E${a.episode}` : ""}`,
-    a.kind === "live" ? "Live" : a.kind === "premiere" ? "Premiere / live slot" : null,
-    a.licensor && `Licensor: ${a.licensor}`,
-    a.releaseDate && `Released ${a.releaseDate} (${a.releaseSource === "tracker" ? "Titles Tracker" : "Frequency publish date"})`,
-    a.ageDays !== null && a.kind === "vod" && `${a.ageDays} day${a.ageDays === 1 ? "" : "s"} old when it airs`,
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+
+const label = (a: Airing) => `${a.series || a.title}${a.series && a.title !== a.series ? ` – ${a.title}` : ""}, ${time(a.start)}`;
+
+type Hover = { airing: Airing; left: number; top: number };
+const CARD_W = 288;
+
+// Where to put the details card next to a tile: to its right when it fits, else to its left; kept on screen.
+function placeCard(el: HTMLElement, airing: Airing): Hover {
+  const r = el.getBoundingClientRect();
+  const left = r.right + 8 + CARD_W <= window.innerWidth ? r.right + 8 : Math.max(8, r.left - 8 - CARD_W);
+  const top = Math.min(Math.max(8, r.top), window.innerHeight - 260);
+  return { airing, left, top };
+}
+
+function Details({ hover }: { hover: Hover }) {
+  const a = hover.airing;
+  const style = AGE_STYLES[a.ageClass];
+  const rows: [string, string][] = [
+    ["When", `${longDate(a.start)}, ${time(a.start)} – ${time(a.end)} ET`],
+    ...(a.series && a.season != null && a.episode != null ? [["Episode", `S${a.season} E${a.episode}`] as [string, string]] : []),
+    ["Type", a.kind === "live" ? "Live" : a.kind === "premiere" ? "Premiere / live slot" : "VOD"],
+    ["Licensor", a.licensor ?? "Unknown"],
+    ["Released", a.releaseDate ? `${a.releaseDate} (${a.releaseSource === "tracker" ? "Titles Tracker" : "Frequency publish date"})` : "Unknown"],
+    ...(a.kind === "vod" && a.ageDays !== null ? [["Age", `${a.ageDays} day${a.ageDays === 1 ? "" : "s"} old when it airs`] as [string, string]] : []),
   ];
-  return lines.filter(Boolean).join("\n");
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none fixed z-50 rounded-lg border border-line bg-surface p-3 text-xs shadow-lg"
+      style={{ left: hover.left, top: hover.top, width: CARD_W }}
+    >
+      <p className="text-sm font-semibold text-foreground">{a.series || a.title}</p>
+      {a.series && a.title !== a.series && <p className="mt-0.5 text-muted">{a.title}</p>}
+      <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="text-foreground">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2.5 flex items-center gap-1.5 border-t border-line pt-2 text-muted">
+        <span className={`size-2 rounded-full ${style.dot}`} />
+        {style.label}
+        <span className="ml-auto">{a.titleId ? "Click to open the title" : "Not in the Titles Tracker"}</span>
+      </p>
+    </div>
+  );
 }
 
 export function ScheduleCalendar({ airings, monday, available, now }: {
@@ -55,6 +97,14 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
   const byDay = segmentsByDay(airings, days);
   const today = etDate(now);
   const nowTop = (etMinutes(now) / 60) * HOUR;
+  const [hover, setHover] = useState<Hover | null>(null);
+  // The card is placed once, on hover, so drop it when the page scrolls under it.
+  useEffect(() => {
+    if (!hover) return;
+    const clear = () => setHover(null);
+    window.addEventListener("scroll", clear, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", clear, { capture: true });
+  }, [hover]);
 
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -88,7 +138,7 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
               {outside && segs.length === 0 && (
                 <p className="absolute inset-x-2 top-4 text-center text-xs text-muted">Not in Frequency&apos;s schedule data</p>
               )}
-              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} />)}
+              {segs.map((s) => <Block key={`${s.airing.start}-${s.top}`} seg={s} onHover={setHover} />)}
               {d === today && (
                 <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-500" style={{ top: nowTop }}>
                   <span className="absolute -top-1 -left-1 size-2 rounded-full bg-red-500" />
@@ -98,11 +148,12 @@ export function ScheduleCalendar({ airings, monday, available, now }: {
           );
         })}
       </div>
+      {hover && <Details hover={hover} />}
     </div>
   );
 }
 
-function Block({ seg }: { seg: Segment }) {
+function Block({ seg, onHover }: { seg: Segment; onHover: (h: Hover | null) => void }) {
   const { airing: a } = seg;
   const top = (seg.top / 60) * HOUR;
   const height = Math.max(((seg.bottom - seg.top) / 60) * HOUR, 2);
@@ -119,11 +170,13 @@ function Block({ seg }: { seg: Segment }) {
       {height >= 42 && a.series && a.title !== a.series && <div className="truncate text-[10px] text-muted">{a.title}</div>}
     </>
   );
-  const props = { className: cls, style: { top, height }, title: describe(a) };
+  const show = (e: { currentTarget: HTMLElement }) => onHover(placeCard(e.currentTarget, a));
+  const hide = () => onHover(null);
+  const props = { className: cls, style: { top, height }, "aria-label": label(a), onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide };
   return a.titleId ? (
     <Link href={`/titles-tracker/titles/${a.titleId}`} {...props}>{content}</Link>
   ) : (
-    <div {...props}>{content}</div>
+    <div tabIndex={0} {...props}>{content}</div>
   );
 }
 
