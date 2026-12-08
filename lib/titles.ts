@@ -6,6 +6,7 @@ import {
 } from "./api";
 import { db } from "./db";
 import { assetFilename, filePath } from "./naming";
+import { prepareTitleAssets, type AssetInput } from "./title-assets";
 
 export const TITLE_TYPES = ["Movie", "Series", "Event", "Live Event"] as const;
 export const SLING_CATEGORIES = ["MMA", "Bare Knuckle", "Boxing", "Movies / Documentries", "Pub Sports", "Other Sports", "Podcasts"] as const;
@@ -51,9 +52,9 @@ export async function createTitle(body: Record<string, unknown>) {
   throwIfErrors(errors);
 
   const { licensor, genres: genreNames, ...row } = values;
-  let series: { id: string; name: string; licensor_id: string | null } | null = null;
+  let series: { id: string; name: string; licensor_id: string | null; background_art_filename: string | null; vertical_art_filename: string | null } | null = null;
   if (row.series_id) {
-    const res = await db().from("series").select("id, name, licensor_id").eq("id", row.series_id as string).is("deleted_at", null).maybeSingle();
+    const res = await db().from("series").select("id, name, licensor_id, background_art_filename, vertical_art_filename").eq("id", row.series_id as string).is("deleted_at", null).maybeSingle();
     if (res.error) dbError(res.error);
     if (!res.data) throw new ApiError(400, "Some fields are invalid.", { series_id: "No series with this id." });
     series = res.data;
@@ -84,11 +85,19 @@ export async function createTitle(body: Record<string, unknown>) {
     row.asset_filename ??= assetFilename(naming);
     row.file_path ??= filePath(naming);
   }
+  // Textless and vertical art default to the series' background and vertical art.
+  row.textless_art_filename ??= series?.background_art_filename ?? null;
+  row.vertical_art_filename ??= series?.vertical_art_filename ?? null;
+
+  // All the title's files must be in Wasabi; misplaced or originally-named ones are moved into place first.
+  const files = await prepareTitleAssets(row as unknown as AssetInput);
+  Object.assign(row, files.art);
+  await files.run();
 
   const { data, error } = await db().from("titles").insert(row).select().single();
   if (error) dbError(error);
   await saveGenres("title_genres", "title_id", "titles", data.id, genres);
-  return { ...data, genres: genres.map((g) => g.name) } as Record<string, unknown> & { id: string };
+  return { ...data, genres: genres.map((g) => g.name), files_moved: files.moves } as Record<string, unknown> & { id: string };
 }
 
 // Fields an update can't change. The title itself is only part of the asset filename when the title

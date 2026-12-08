@@ -3,6 +3,8 @@ import { createTitle } from "@/lib/titles";
 
 // POST /api/titles  { "title": "...", "type": "Series", "series_id": "...", "season_number": 1, ... }
 // Fields and rules: lib/titles.ts (TITLE_SPEC) and docs/API.md.
+// Checking and moving the title's files in Wasabi can take a while for big videos.
+export const maxDuration = 300;
 export const POST = handler(async (request) => {
   await authorize(request);
   const data = await createTitle(await readJson(request));

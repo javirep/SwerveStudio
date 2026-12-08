@@ -136,13 +136,18 @@ export function TitleForm({ options }: { options: IngestOptions }) {
       </Section>
 
       <Section title="Files">
+        <p className="text-xs text-muted sm:col-span-2">
+          Before saving, the files are checked in Wasabi. The video, captions and thumbnail must be at the file path under the
+          asset filename (.mp4, .srt, .jpg), or somewhere in the licensor&apos;s folder under the asset or original filename,
+          in which case they&apos;re moved into place. Textless and vertical art must be in the licensor&apos;s folder.
+        </p>
         <Generated label="Asset filename" value={asset} empty="Needs a licensor and a title (or series, season and episode)." />
         <Generated label="File path" value={path} empty="Needs a licensor." />
         <Input name="original_video_filename" label="Original video filename" error={err.original_video_filename} />
         <Input name="original_captions_filename" label="Original captions filename" error={err.original_captions_filename} />
         <Input name="original_art_filename" label="Original art filename" error={err.original_art_filename} />
-        <Input name="textless_art_filename" label="Textless art filename" error={err.textless_art_filename} />
-        <Input name="vertical_art_filename" label="Vertical art filename" error={err.vertical_art_filename} />
+        <Input name="textless_art_filename" label="Textless art filename" hint="Empty: the series' background art." error={err.textless_art_filename} />
+        <Input name="vertical_art_filename" label="Vertical art filename" hint="Empty: the series' vertical art." error={err.vertical_art_filename} />
       </Section>
 
       <Section title="Distribution">

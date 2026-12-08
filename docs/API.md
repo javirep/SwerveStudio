@@ -69,6 +69,24 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`; upd
 | `women` | true / false |
 | `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category` | optional |
 
+### Files in Wasabi
+
+Before a title is saved, its files are checked in Wasabi (bucket `swerve-titles`):
+
+- **Video, captions and thumbnail** must end up at `<file_path><asset_filename>.mp4`, `.srt` and `.jpg`.
+  - When they're already there, nothing changes.
+  - When they're elsewhere in the licensor's folder (the first part of `file_path`), under the asset filename or under `original_video_filename` / `original_captions_filename` / `original_art_filename`, they're **moved** there.
+  - An original filename without an extension gets the expected one. A `.png` or `.jpeg` thumbnail is converted to `.jpg`.
+- **Textless and vertical art** (`textless_art_filename`, `vertical_art_filename`) must exist somewhere in the licensor's folder and are never moved.
+  - When not sent, they default to the series' `background_art_filename` and `vertical_art_filename`.
+  - When Wasabi has the file with different capitalization, the real filename is saved.
+
+Names are matched regardless of capitalization. A file found in several places outside the title's folder is an error, since it's unclear which to use.
+
+If any file is missing, the title isn't saved and nothing is moved: **400** with `details` naming each missing file (under `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`). The response of a successful create includes `files_moved`: `[{ "from": "...", "to": "..." }]`.
+
+Only the licensor's folder is searched, not the whole bucket, because listing the whole bucket takes minutes.
+
 ## Updating (PATCH)
 
 Send only the fields to change, with the same rules as when creating. An empty value (`""` or `null`) clears a field; `genres` replaces the whole list. Deleted records can't be updated (404).
