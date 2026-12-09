@@ -71,7 +71,7 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
       {!archived && (
         <div className="mt-4">
           <Suspense fallback={<PlatformsBox><p className="text-sm text-muted">Loading platforms…</p></PlatformsBox>}>
-            <TitlePlatforms titleId={t.id} />
+            <TitlePlatforms titleId={t.id} licensorId={t.licensor?.id ?? null} />
           </Suspense>
         </div>
       )}

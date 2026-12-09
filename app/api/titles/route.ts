@@ -6,7 +6,7 @@ import { createTitle } from "@/lib/titles";
 // Checking and moving the title's files in Wasabi can take a while for big videos.
 export const maxDuration = 300;
 export const POST = handler(async (request) => {
-  await authorize(request);
-  const data = await createTitle(await readJson(request));
+  const { by } = await authorize(request);
+  const data = await createTitle(await readJson(request), { by, source: "api" });
   return Response.json({ data }, { status: 201 });
 });

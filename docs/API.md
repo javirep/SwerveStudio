@@ -68,6 +68,7 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`; upd
 | `sling_category` | MMA, Bare Knuckle, Boxing, Movies / Documentries, Pub Sports, Other Sports, Podcasts |
 | `women` | true / false |
 | `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category` | optional |
+| `send_to_frequency` | true: also add it to its licensor's primary channel MRSS feed (see [Frequency MRSS feeds](#frequency-mrss-feeds)). Checked before saving: refused when the licensor has no primary channel or its feed isn't run by Swerve Studio. The response then has `frequency` with the publish result. |
 
 ### Files in Wasabi
 
@@ -182,6 +183,27 @@ curl -X POST https://swervestudio.vercel.app/api/vod/generate \
   -H "Authorization: Bearer $STUDIO_API_KEY" -H "Content-Type: application/json" \
   -d '{"template":"roku-avails","series_id":"<series GUID>"}'
 ```
+
+## Frequency MRSS feeds
+
+Each licensor has a **primary channel** (`licensors.primary_channel_id` → `channels`). A channel whose feed is run by
+Swerve Studio (`channels.feed_enabled`; today only The Don Lemon Channel, `don-lemon-channel.xml`) has an MRSS file in
+S3 `swervetitles/metaFiles/Frequency/`, served at `https://d16xme4va98i57.cloudfront.net/metaFiles/Frequency/<file>`.
+It lists every title sent to the channel; Frequency polls it and ingests new items (`guid` = Title GUID).
+Sent titles get Frequency status **In MRSS feed** (unless already In Frequency). Media links are signed Wasabi links
+valid 7 days, so the feeds are republished daily by `/api/cron/frequency-feeds` (Vercel Cron, `CRON_SECRET`).
+Meidas Touch Network and Swerve Sports Talk feeds are still written by Trey's job, so they're not enabled here.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/titles` with `"send_to_frequency": true` | creates the title and sends it |
+| POST | `/api/titles/:id/frequency` | sends an existing title (again: just republishes) |
+| GET | `/api/frequency/feeds` | channels, their feed file / URL, titles sent (viewer) |
+| GET | `/api/frequency/feeds/:channel` | the feed XML as it would be published now; nothing is uploaded (viewer) |
+| POST | `/api/frequency/feeds/:channel` | builds and uploads the feed |
+
+The publish result: `{ channel, feed_url, items, problems: [{ title_id, title, error }], published, error? }`.
+Titles missing their video or thumbnail in Wasabi, a rating, or a synopsis are left out of the feed and listed in `problems`.
 
 ## Errors
 

@@ -295,7 +295,7 @@ export async function listUsers(): Promise<UserRow[]> {
 // ── Ingest form ──────────────────────────────────────────────────────────────
 export type IngestOptions = {
   series: { id: string; name: string; licensor_id: string | null }[];
-  licensors: { id: string; name: string; code: string | null }[];
+  licensors: { id: string; name: string; code: string | null; channel: { name: string; feed_enabled: boolean } | null }[];
   deals: (DealSummary & { licensor_id: string })[];
   genres: string[];
   countries: { code: string; name: string }[];
@@ -306,14 +306,14 @@ export async function ingestOptions(): Promise<IngestOptions> {
   const db = await dbAtRequest();
   const [series, licensors, genres, countries, deals] = await Promise.all([
     db.from("series").select("id, name, licensor_id").is("deleted_at", null).order("name").limit(5000),
-    db.from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
+    db.from("licensors").select("id, name, code, channel:channels(name, feed_enabled)").is("deleted_at", null).order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
     db.from("deals").select("id, licensor_id, counterparty, start_date, end_date").order("start_date", { ascending: false }),
   ]);
   return {
     series: check(series) as IngestOptions["series"],
-    licensors: check(licensors) as IngestOptions["licensors"],
+    licensors: check(licensors) as unknown as IngestOptions["licensors"],
     deals: check(deals) as IngestOptions["deals"],
     genres: (check(genres) as { name: string }[]).map((g) => g.name),
     countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),
@@ -334,13 +334,13 @@ export type EditOptions = Pick<IngestOptions, "licensors" | "deals" | "genres" |
 export async function editOptions(): Promise<EditOptions> {
   const db = await dbAtRequest();
   const [licensors, genres, countries, deals] = await Promise.all([
-    db.from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
+    db.from("licensors").select("id, name, code, channel:channels(name, feed_enabled)").is("deleted_at", null).order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
     db.from("deals").select("id, licensor_id, counterparty, start_date, end_date").order("start_date", { ascending: false }),
   ]);
   return {
-    licensors: check(licensors) as EditOptions["licensors"],
+    licensors: check(licensors) as unknown as EditOptions["licensors"],
     deals: check(deals) as EditOptions["deals"],
     genres: (check(genres) as { name: string }[]).map((g) => g.name),
     countries: (check(countries) as { code: string; name: string }[]).map((c) => ({ code: c.code.trim(), name: c.name })),

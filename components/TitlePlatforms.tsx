@@ -1,15 +1,18 @@
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { getTitleFeed } from "@/lib/frequency-feeds";
 import { getTitlePlatforms, listPlatforms } from "@/lib/platforms";
+import { SendToFrequency } from "./SendToFrequency";
 import { PlatformRow } from "./PlatformRow";
 
 // "Platforms" section on a title's page: status on every platform (editable by editors) and the change history.
 // Reads the session and data, so render it inside <Suspense>.
-export async function TitlePlatforms({ titleId }: { titleId: string }) {
-  const [user, data, platforms] = await Promise.all([getCurrentUser(), getTitlePlatforms(titleId), listPlatforms()]);
+export async function TitlePlatforms({ titleId, licensorId }: { titleId: string; licensorId: string | null }) {
+  const [user, data, platforms, feed] = await Promise.all([getCurrentUser(), getTitlePlatforms(titleId), listPlatforms(), getTitleFeed(titleId, licensorId)]);
   const editable = !!user && hasRole(user, "editor");
   const statuses = new Map(platforms.map((p) => [p.slug, p.statuses.map((s) => ({ code: s.code, label: s.label }))]));
   return (
     <PlatformsBox>
+      <FeedLine feed={feed} titleId={titleId} editable={editable} />
       <div className="space-y-1.5">
         <div className="hidden grid-cols-[8rem_12rem_1fr_7.5rem_7.5rem_auto] gap-2 px-1 text-xs text-muted lg:grid">
           <span>Platform</span><span>Status</span><span>Platform ID · notes</span><span>Live on</span><span>Removed on</span><span />
@@ -42,6 +45,31 @@ export async function TitlePlatforms({ titleId }: { titleId: string }) {
         )}
       </div>
     </PlatformsBox>
+  );
+}
+
+// Frequency MRSS feed: where the title was sent, or a button to send it to its licensor's primary channel.
+function FeedLine({ feed, titleId, editable }: { feed: Awaited<ReturnType<typeof getTitleFeed>>; titleId: string; editable: boolean }) {
+  const ch = feed.channel;
+  if (!ch) return null;
+  const published = ch.published_at ? `Feed last published ${ch.published_at.slice(0, 16).replace("T", " ")} UTC.` : "The feed hasn't been published yet.";
+  return (
+    <div className="mb-3 rounded-md bg-background px-3 py-2 text-sm">
+      {feed.sent ? (
+        <p>
+          In {ch.name}&apos;s MRSS feed since {feed.sent.at.slice(0, 10)}{feed.sent.by ? ` (sent by ${feed.sent.by})` : ""}.{" "}
+          <span className="text-muted">{published}</span>
+          {ch.error && <span className="block text-xs text-red-600">Last publish failed: {ch.error}</span>}
+        </p>
+      ) : ch.feed_enabled ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-muted">Not in {ch.name}&apos;s MRSS feed.</span>
+          {editable && <SendToFrequency titleId={titleId} />}
+        </div>
+      ) : (
+        <p className="text-muted">{ch.name} is this licensor&apos;s primary channel; its MRSS feed isn&apos;t run by Swerve Studio yet.</p>
+      )}
+    </div>
   );
 }
 

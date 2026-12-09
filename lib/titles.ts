@@ -5,7 +5,9 @@ import {
   type Spec,
 } from "./api";
 import { db } from "./db";
+import { feedChannelFor, sendToFrequency, type PublishResult } from "./frequency-feeds";
 import { assetFilename, filePath } from "./naming";
+import type { UpdateSource } from "./platforms";
 import { prepareTitleAssets, type AssetInput } from "./title-assets";
 
 export const TITLE_TYPES = ["Movie", "Series", "Event", "Live Event"] as const;
@@ -47,7 +49,11 @@ export const TITLE_SPEC: Spec = {
 
 // Validates and saves a new title (and its genres). Throws ApiError for anything the caller got wrong.
 // Used by POST /api/titles and the Ingest Titles form.
-export async function createTitle(body: Record<string, unknown>) {
+// send_to_frequency: true also adds it to its licensor's primary channel MRSS feed (lib/frequency-feeds.ts).
+export async function createTitle(input: Record<string, unknown>, opts: { by: string; source: UpdateSource }) {
+  const { send_to_frequency: send, ...body } = input;
+  if (send !== undefined && typeof send !== "boolean")
+    throw new ApiError(400, "Some fields are invalid.", { send_to_frequency: "Must be true or false." });
   const { values, errors } = validate(body, TITLE_SPEC);
   throwIfErrors(errors);
 
@@ -67,6 +73,8 @@ export async function createTitle(body: Record<string, unknown>) {
   row.licensor_id = (await resolveLicensor(values.licensor_id, licensor)) ?? series?.licensor_id ?? null;
   if (row.country_of_origin) row.country_of_origin = await checkCountry(row.country_of_origin, "country_of_origin");
   const genres = await resolveGenres(genreNames);
+  // Checked before anything is saved or moved, so a title isn't created when it can't be sent.
+  if (send) await feedChannelFor(row.licensor_id as string | null);
 
   // Generated when not given: Title GUID, Sling ID, and the Master Tracker's asset filename / file path.
   row.id ??= crypto.randomUUID();
@@ -97,7 +105,17 @@ export async function createTitle(body: Record<string, unknown>) {
   const { data, error } = await db().from("titles").insert(row).select().single();
   if (error) dbError(error);
   await saveGenres("title_genres", "title_id", "titles", data.id, genres);
-  return { ...data, genres: genres.map((g) => g.name), files_moved: files.moves } as Record<string, unknown> & { id: string };
+  // The title is saved either way; a feed that couldn't be uploaded is retried by the next publish.
+  let frequency: PublishResult | undefined;
+  if (send) {
+    try {
+      [frequency] = await sendToFrequency([data.id], opts.by, opts.source);
+    } catch (e) {
+      console.error("Sending to Frequency failed", e instanceof Error ? e.message : e);
+      frequency = { channel: "", feed_url: null, items: 0, problems: [], published: false, error: e instanceof ApiError ? e.message : "Sending to Frequency failed." };
+    }
+  }
+  return { ...data, genres: genres.map((g) => g.name), files_moved: files.moves, ...(frequency ? { frequency } : {}) } as Record<string, unknown> & { id: string };
 }
 
 // Fields an update can't change. The title itself is only part of the asset filename when the title

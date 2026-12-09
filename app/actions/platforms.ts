@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ApiError } from "@/lib/api";
 import { getCurrentUser, hasRole } from "@/lib/auth";
+import { sendToFrequency } from "@/lib/frequency-feeds";
 import { setPlatformStatus, type StatusDetails, type UpdateSource } from "@/lib/platforms";
 
 export type StatusState = { ok?: string; error?: string; fieldErrors?: Record<string, string> };
@@ -42,5 +43,15 @@ export async function bulkSetStatus(_prev: StatusState, formData: FormData): Pro
     const source: UpdateSource = formData.get("source") === "vod" ? "vod" : "app";
     const r = await setPlatformStatus({ titleIds: ids, platform: formData.get("platform"), status: status === "__none" ? null : status, by, source });
     return `${r.status ? "Updated" : "Stopped tracking"} ${r.updated} title${r.updated === 1 ? "" : "s"}.`;
+  });
+}
+
+// Title page: add the title to its licensor's primary channel MRSS feed.
+export async function sendTitleToFrequency(titleId: string): Promise<StatusState> {
+  return run(async (by) => {
+    const [r] = await sendToFrequency([titleId], by, "app");
+    revalidatePath(`/titles-tracker/titles/${titleId}`);
+    if (r.problems.some((p) => p.title_id === titleId.toLowerCase())) return `Added, but it can't be listed yet: ${r.problems.find((p) => p.title_id === titleId.toLowerCase())!.error}`;
+    return r.published ? "Sent. Frequency picks it up on its next check of the feed." : `Added to the feed, but it wasn't uploaded: ${r.error}`;
   });
 }

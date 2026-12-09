@@ -13,7 +13,9 @@ export type IngestState = { error?: string; fieldErrors?: Record<string, string>
 // The Ingest page's forms (Title, Series, Licensor). Same validation as the POST /api endpoints;
 // on success they open what was created.
 export async function ingestTitle(_prev: IngestState, formData: FormData): Promise<IngestState> {
-  return save(formData, "titles", { women: formData.get("women") === "on" }, createTitle, (t) => `/titles-tracker/titles/${t.id}`);
+  const user = await getCurrentUser();
+  const extra = { women: formData.get("women") === "on", send_to_frequency: formData.get("send_to_frequency") === "on" };
+  return save(formData, "titles", extra, (body) => createTitle(body, { by: user?.email ?? "app", source: "app" }), (t) => `/titles-tracker/titles/${t.id}`);
 }
 
 export async function ingestSeries(_prev: IngestState, formData: FormData): Promise<IngestState> {
