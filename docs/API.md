@@ -47,6 +47,10 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`; upd
 
 ### POST /api/titles
 
+Send one title (a JSON object) or several (a list of up to 50 objects). A list is saved one title after the other;
+the response is `{ "data": [{ "index", "status", "data" | "error", "details" }], "created", "failed" }`, with HTTP
+201 when all were created and 207 when some were refused (the others are still saved).
+
 | Field | Rules |
 |---|---|
 | `title` | required |

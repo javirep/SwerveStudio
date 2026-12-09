@@ -12,10 +12,52 @@ export type IngestState = { error?: string; fieldErrors?: Record<string, string>
 
 // The Ingest page's forms (Title, Series, Licensor). Same validation as the POST /api endpoints;
 // on success they open what was created.
-export async function ingestTitle(_prev: IngestState, formData: FormData): Promise<IngestState> {
+// Several titles from the Add title form, saved one after the other. Each block's values arrive as a plain object
+// (field → value, genres as a list). Saved titles are kept in `done` across submissions so they're never sent twice;
+// blocks with errors stay on the form with their errors. One title saved and nothing failed: open it.
+export type TitleBlockValues = Record<string, string | string[]>;
+export type TitlesState = {
+  done: { key: string; id: string; title: string; frequency?: string }[];
+  failed: Record<string, { error: string; fieldErrors?: Record<string, string> }>;
+  error?: string;
+};
+
+export async function ingestTitles(prev: TitlesState, blocks: { key: string; values: TitleBlockValues }[]): Promise<TitlesState> {
   const user = await getCurrentUser();
-  const extra = { women: formData.get("women") === "on", send_to_frequency: formData.get("send_to_frequency") === "on" };
-  return save(formData, "titles", extra, (body) => createTitle(body, { by: user?.email ?? "app", source: "app" }), (t) => `/titles-tracker/titles/${t.id}`);
+  if (!user) return { ...prev, error: "Your session has expired. Sign in again." };
+  if (!hasRole(user, "editor")) return { ...prev, error: "Only editors and admins can add or change titles." };
+  if (!Array.isArray(blocks) || !blocks.length) return { ...prev, error: "Nothing to save." };
+  if (blocks.length > 50) return { ...prev, error: "At most 50 titles at a time." };
+
+  const done = [...prev.done];
+  const failed: TitlesState["failed"] = {};
+  for (const { key, values } of blocks) {
+    const body: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(values ?? {})) {
+      if (k.startsWith("$")) continue;
+      body[k] = k === "genres" ? [v].flat().map(String) : String(Array.isArray(v) ? v[0] : v);
+    }
+    body.women = values?.women === "on";
+    body.send_to_frequency = values?.send_to_frequency === "on";
+    try {
+      const t = await createTitle(body, { by: user.email, source: "app" });
+      const f = t.frequency as { published: boolean; error?: string } | undefined;
+      done.push({ key: String(key), id: t.id, title: String(t.title), frequency: f ? (f.published ? "sent to Frequency" : `not sent to Frequency: ${f.error}`) : undefined });
+    } catch (e) {
+      if (e instanceof ApiError) {
+        const d = e.details;
+        failed[key] = d && typeof d === "object"
+          ? { error: e.message, fieldErrors: d as Record<string, string> }
+          : { error: typeof d === "string" ? `${e.message} ${d}` : e.message };
+      } else {
+        console.error(e);
+        failed[key] = { error: "Something went wrong saving. Try again." };
+      }
+    }
+  }
+  const failures = Object.keys(failed).length;
+  if (done.length === 1 && !failures && !prev.done.length) redirect(`/titles-tracker/titles/${done[0].id}`);
+  return { done, failed, error: failures ? `${failures} title${failures === 1 ? " wasn't" : "s weren't"} added. See the highlighted fields.` : undefined };
 }
 
 export async function ingestSeries(_prev: IngestState, formData: FormData): Promise<IngestState> {

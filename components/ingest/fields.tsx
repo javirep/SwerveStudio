@@ -1,7 +1,12 @@
 "use client";
 
 // Building blocks shared by the Ingest page's Title, Series and Licensor forms.
-import { startTransition, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useId, useMemo, useState, type ReactNode } from "react";
+
+// Element ids are prefixed inside an <IdScope>, so a form can show the same fields more than once (several titles).
+const IdPrefix = createContext("");
+export const IdScope = IdPrefix.Provider;
+export const useFieldId = (name: string) => useContext(IdPrefix) + name;
 
 export const RATINGS = ["G", "PG", "PG13", "TV-G", "TV-PG", "TV-14"];
 
@@ -40,10 +45,11 @@ export function SubmitRow({ pending, label, note }: { pending: boolean; label: s
 export function CountrySelect({ name, label, countries, error, defaultValue = "US" }: {
   name: string; label: string; countries: { code: string; name: string }[]; error?: string; defaultValue?: string;
 }) {
+  const id = useFieldId(name);
   return (
     <div>
-      <Label htmlFor={name}>{label}</Label>
-      <select id={name} name={name} defaultValue={defaultValue} aria-invalid={!!error} className={inputCls}>
+      <Label htmlFor={id}>{label}</Label>
+      <select id={id} name={name} defaultValue={defaultValue} aria-invalid={!!error} className={inputCls}>
         <option value="">—</option>
         {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}
       </select>
@@ -57,6 +63,7 @@ export function GenrePicker({ genres, error, initial = [] }: { genres: string[];
   const [picked, setPicked] = useState<string[]>(initial);
   const [text, setText] = useState("");
   const byLower = useMemo(() => new Map(genres.map((g) => [g.toLowerCase(), g])), [genres]);
+  const inputId = useFieldId("genre-input"), listId = useFieldId("genre-options");
   const add = (value: string) => {
     const g = byLower.get(value.trim().toLowerCase());
     if (g && !picked.includes(g)) setPicked([...picked, g]);
@@ -64,7 +71,7 @@ export function GenrePicker({ genres, error, initial = [] }: { genres: string[];
   };
   return (
     <div className="sm:col-span-2">
-      <Label htmlFor="genre-input">Genres</Label>
+      <Label htmlFor={inputId}>Genres</Label>
       <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-line bg-background px-2 py-1.5 focus-within:border-accent">
         {picked.map((g) => (
           <span key={g} className="inline-flex items-center gap-1 rounded bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">
@@ -74,8 +81,8 @@ export function GenrePicker({ genres, error, initial = [] }: { genres: string[];
           </span>
         ))}
         <input
-          id="genre-input"
-          list="genre-options"
+          id={inputId}
+          list={listId}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -88,7 +95,7 @@ export function GenrePicker({ genres, error, initial = [] }: { genres: string[];
           placeholder={picked.length ? "" : "Type a Roku genre…"}
           className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none"
         />
-        <datalist id="genre-options">
+        <datalist id={listId}>
           {genres.filter((g) => !picked.includes(g)).map((g) => <option key={g} value={g} />)}
         </datalist>
       </div>
@@ -124,10 +131,11 @@ export function ErrorBox({ children }: { children: ReactNode }) {
 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { name: string; label: string; hint?: string; error?: string };
 export function Input({ name, label, hint, error, className, required, ...rest }: InputProps) {
+  const id = useFieldId(name);
   return (
     <div className={className}>
-      <Label htmlFor={name}>{label}{required && <span className="text-red-500"> *</span>}</Label>
-      <input id={name} name={name} required={required} aria-invalid={!!error} className={inputCls} {...rest} />
+      <Label htmlFor={id}>{label}{required && <span className="text-red-500"> *</span>}</Label>
+      <input id={id} name={name} required={required} aria-invalid={!!error} className={inputCls} {...rest} />
       <Hint error={error}>{hint}</Hint>
     </div>
   );
@@ -137,10 +145,11 @@ export function Select({ name, label, options, error, value, onChange, defaultVa
   name: string; label: string; options: string[]; error?: string; value?: string; onChange?: (v: string) => void; defaultValue?: string;
 }) {
   const controlled = value !== undefined ? { value, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange?.(e.target.value) } : { defaultValue };
+  const id = useFieldId(name);
   return (
     <div>
-      <Label htmlFor={name}>{label}</Label>
-      <select id={name} name={name} aria-invalid={!!error} className={inputCls} {...controlled}>
+      <Label htmlFor={id}>{label}</Label>
+      <select id={id} name={name} aria-invalid={!!error} className={inputCls} {...controlled}>
         <option value="">—</option>
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>

@@ -1,52 +1,135 @@
 "use client";
 
-import { startTransition, useActionState, useMemo, useState } from "react";
-import { ingestTitle, recordedEpisodes, type IngestState } from "@/app/actions/ingest";
+import Link from "next/link";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { ingestTitles, recordedEpisodes, type TitleBlockValues, type TitlesState } from "@/app/actions/ingest";
 import { assetFilename, filePath } from "@/lib/naming";
 import { dealLabel } from "@/lib/deals";
 import type { IngestOptions } from "@/lib/queries";
 import {
-  ActionForm, CountrySelect, ErrorBox, GenrePicker, Hint, Input, inputCls, Label, RATINGS, Section, Select, SubmitRow, Text,
+  CountrySelect, ErrorBox, GenrePicker, Hint, IdScope, Input, inputCls, Label, RATINGS, Section, Select, Text, useFieldId,
 } from "./fields";
 
 const TYPES = ["Movie", "Series", "Event", "Live Event"];
 const SLING_CATEGORIES = ["MMA", "Bare Knuckle", "Boxing", "Movies / Documentries", "Pub Sports", "Other Sports", "Podcasts"];
 
-export function TitleForm({ options }: { options: IngestOptions }) {
-  const [state, action, pending] = useActionState<IngestState, FormData>(ingestTitle, {});
-  const err = state.fieldErrors ?? {};
+// What a new block copies from the one above it, so a batch of episodes only needs titles and descriptions.
+type Seed = { type: string; seriesText: string; licensorId: string; season: string; episode: string; rating: string | null };
+const EMPTY: Seed = { type: "Series", seriesText: "", licensorId: "", season: "", episode: "", rating: null };
 
-  const [type, setType] = useState("Series");
+// The Add title form: one or more titles, each in its own block (its own <form>), saved together.
+export function TitleForm({ options }: { options: IngestOptions }) {
+  const [state, action, pending] = useActionState<TitlesState, { key: string; values: TitleBlockValues }[]>(ingestTitles, { done: [], failed: {} });
+  const [blocks, setBlocks] = useState<{ key: string; seed: Seed }[]>([{ key: "1", seed: EMPTY }]);
+  const nextKey = useRef(2);
+  const forms = useRef(new Map<string, HTMLFormElement>());
+  const seeds = useRef(new Map<string, Seed>());
+  const doneKeys = new Set(state.done.map((d) => d.key));
+  const open = blocks.filter((b) => !doneKeys.has(b.key));
+
+  const addBlock = () => {
+    const last = open.at(-1);
+    const s = (last && seeds.current.get(last.key)) ?? EMPTY;
+    const ep = /^\d+$/.test(s.episode) ? String(Number(s.episode) + 1) : "";
+    setBlocks([...blocks, { key: String(nextKey.current++), seed: { ...s, episode: ep } }]);
+  };
+  const save = () => {
+    const payload = open.map((b) => {
+      const fd = new FormData(forms.current.get(b.key));
+      const values: TitleBlockValues = {};
+      for (const k of new Set(fd.keys())) values[k] = k === "genres" ? fd.getAll(k).map(String) : String(fd.get(k));
+      return { key: b.key, values };
+    });
+    startTransition(() => action(payload));
+  };
+
+  return (
+    <div className="space-y-6">
+      {state.done.length > 0 && (
+        <div className="rounded-md bg-green-500/10 px-3 py-2 text-sm">
+          <p className="font-medium">Added {state.done.length} title{state.done.length === 1 ? "" : "s"}:</p>
+          <ul className="mt-1 space-y-0.5">
+            {state.done.map((d) => (
+              <li key={d.id}>
+                <Link href={`/titles-tracker/titles/${d.id}`} className="underline hover:text-accent">{d.title}</Link>
+                {d.frequency && <span className="text-muted"> · {d.frequency}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.error && <ErrorBox>{state.error}</ErrorBox>}
+
+      {open.map((b, i) => (
+        <IdScope key={b.key} value={`t${b.key}-`}>
+          <TitleBlock
+            options={options} seed={b.seed} number={open.length > 1 ? i + 1 : null}
+            failure={state.failed[b.key]}
+            formRef={(el) => { if (el) forms.current.set(b.key, el); else forms.current.delete(b.key); }}
+            report={(s) => seeds.current.set(b.key, s)}
+            onRemove={open.length > 1 ? () => setBlocks(blocks.filter((x) => x.key !== b.key)) : undefined}
+            onSubmit={save}
+          />
+        </IdScope>
+      ))}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={save} disabled={pending || !open.length} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60">
+          {pending ? "Saving…" : open.length > 1 ? `Add ${open.length} titles` : "Add title"}
+        </button>
+        <button type="button" onClick={addBlock} disabled={pending} className="rounded-md border border-line px-3 py-2 text-sm hover:bg-subtle disabled:opacity-60">
+          + Add another title
+        </button>
+        <span className="text-xs text-muted">Only Title is required. A new title copies the series, season and licensor of the one above, with the next episode.</span>
+      </div>
+    </div>
+  );
+}
+
+function TitleBlock({ options, seed, number, failure, formRef, report, onRemove, onSubmit }: {
+  options: IngestOptions; seed: Seed; number: number | null;
+  failure?: { error: string; fieldErrors?: Record<string, string> };
+  formRef: (el: HTMLFormElement | null) => void; report: (s: Seed) => void; onRemove?: () => void; onSubmit: () => void;
+}) {
+  const err = failure?.fieldErrors ?? {};
+
+  const [type, setType] = useState(seed.type);
   const isSeries = type === "Series";
   const [title, setTitle] = useState("");
 
   // Series: searchable by name; the matching id goes in a hidden field.
-  const [seriesText, setSeriesText] = useState("");
+  const [seriesText, setSeriesText] = useState(seed.seriesText);
   const seriesByName = useMemo(() => new Map(options.series.map((s) => [s.name.toLowerCase(), s])), [options.series]);
   const series = isSeries ? seriesByName.get(seriesText.trim().toLowerCase()) : undefined;
 
   // Highest episode recorded per season for the chosen series, for the "Last one" checkboxes.
   const [recorded, setRecorded] = useState<{ seriesId: string; seasons: Record<number, number> } | null>(null);
+  const loadRecorded = (id: string) => startTransition(async () => setRecorded({ seriesId: id, seasons: await recordedEpisodes(id) }));
   const onSeriesText = (text: string) => {
     setSeriesText(text);
     const match = seriesByName.get(text.trim().toLowerCase());
-    if (match && match.id !== recorded?.seriesId) {
-      startTransition(async () => setRecorded({ seriesId: match.id, seasons: await recordedEpisodes(match.id) }));
-    }
+    if (match && match.id !== recorded?.seriesId) loadRecorded(match.id);
   };
+  // A copied series loads its recorded episodes once.
+  const seededSeries = useRef(seed.seriesText);
+  useEffect(() => {
+    const match = seriesByName.get(seededSeries.current.trim().toLowerCase());
+    seededSeries.current = "";
+    if (match) loadRecorded(match.id);
+  }, [seriesByName]);
   const seasons = series && recorded?.seriesId === series.id ? recorded.seasons : null;
   const lastSeason = seasons ? Math.max(0, ...Object.keys(seasons).map(Number)) : 0;
 
-  const [season, setSeason] = useState("");
+  const [season, setSeason] = useState(seed.season);
   const [seasonLast, setSeasonLast] = useState(false);
-  const [episode, setEpisode] = useState("");
+  const [episode, setEpisode] = useState(seed.episode);
   const [episodeLast, setEpisodeLast] = useState(false);
   const seasonValue = seasonLast && seasons ? String(lastSeason + 1) : season;
   const lastEpisode = seasons?.[Number(seasonValue) || 0] ?? 0;
   const episodeValue = episodeLast && seasons ? String(lastEpisode + 1) : episode;
 
   // Licensor: chosen, or the series' licensor.
-  const [licensorId, setLicensorId] = useState("");
+  const [licensorId, setLicensorId] = useState(seed.licensorId);
   const licensorById = useMemo(() => new Map(options.licensors.map((l) => [l.id, l])), [options.licensors]);
   const seriesLicensor = series?.licensor_id ? licensorById.get(series.licensor_id) : undefined;
   const licensor = licensorId ? licensorById.get(licensorId) : seriesLicensor;
@@ -54,7 +137,12 @@ export function TitleForm({ options }: { options: IngestOptions }) {
   const licensorDeals = licensor ? options.deals.filter((d) => d.licensor_id === licensor.id) : [];
 
   // Rating follows the type (TV-G for series, G otherwise) until someone picks one.
-  const [rating, setRating] = useState<string | null>(null);
+  const [rating, setRating] = useState<string | null>(seed.rating);
+
+  // For "+ Add another title".
+  useEffect(() => {
+    report({ type, seriesText, licensorId, season: seasonValue, episode: episodeValue, rating });
+  });
 
   // Preview of what the server will save (Master Tracker formulas).
   const naming = {
@@ -66,37 +154,45 @@ export function TitleForm({ options }: { options: IngestOptions }) {
   const lastHint = seasons
     ? lastSeason > 0 || seasons[0] ? `Last recorded: S${lastSeason}E${seasons[lastSeason] ?? 0}` : "Nothing recorded yet."
     : series ? "Checking recorded episodes…" : "Pick a series first.";
+  const id = { licensor: useFieldId("licensor_id"), deal: useFieldId("deal_id"), series: useFieldId("series-name"), seriesList: useFieldId("series-options") };
 
   return (
-    <ActionForm action={action}>
-      {state.error && <ErrorBox>{state.error}{Object.keys(err).length > 0 && " See the highlighted fields."}</ErrorBox>}
-
-      <Section title="Title" aside={<IngestInFrequency licensor={licensor} />}>
+    <form ref={formRef} noValidate onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+      <Section title={number ? `Title ${number}` : "Title"} aside={<IngestInFrequency licensor={licensor} />}>
+        {failure && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{failure.error}</p>}
         {err.send_to_frequency && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{err.send_to_frequency}</p>}
         <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
         <div>
-          <Label htmlFor="licensor_id">Licensor</Label>
-          <select id="licensor_id" name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
+          <Label htmlFor={id.licensor}>Licensor</Label>
+          <select id={id.licensor} name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
             <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
             {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
           <Hint error={err.licensor_id} />
         </div>
+        <div>
+          <Label htmlFor={id.deal}>Deal</Label>
+          <select id={id.deal} name="deal_id" defaultValue="" key={licensor?.id ?? "none"} disabled={!licensor} aria-invalid={!!err.deal_id} className={inputCls}>
+            <option value="">{!licensor ? "Pick a licensor first" : licensorDeals.length ? "—" : "No deals for this licensor"}</option>
+            {licensorDeals.map((d) => <option key={d.id} value={d.id}>{dealLabel(d)}</option>)}
+          </select>
+          <Hint error={err.deal_id}>Deals of the title&apos;s licensor.</Hint>
+        </div>
         <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
         {isSeries && (
           <div className="grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
             <div>
-              <Label htmlFor="series-name">Series</Label>
+              <Label htmlFor={id.series}>Series</Label>
               <input
-                id="series-name"
-                list="series-options"
+                id={id.series}
+                list={id.seriesList}
                 value={seriesText}
                 onChange={(e) => onSeriesText(e.target.value)}
                 placeholder="Type to search…"
                 aria-invalid={!!err.series_id || (!!seriesText.trim() && !series)}
                 className={inputCls}
               />
-              <datalist id="series-options">
+              <datalist id={id.seriesList}>
                 {options.series.map((s) => <option key={s.id} value={s.name} />)}
               </datalist>
               <input type="hidden" name="series_id" value={series?.id ?? ""} />
@@ -143,21 +239,14 @@ export function TitleForm({ options }: { options: IngestOptions }) {
         <Input name="vertical_art_filename" label="Vertical art filename" hint="Empty: the series' vertical art." error={err.vertical_art_filename} />
         <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
         <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
-        <div>
-          <Label htmlFor="deal_id">Deal</Label>
-          <select id="deal_id" name="deal_id" defaultValue="" key={licensor?.id ?? "none"} disabled={!licensor} aria-invalid={!!err.deal_id} className={inputCls}>
-            <option value="">{!licensor ? "Pick a licensor first" : licensorDeals.length ? "—" : "No deals for this licensor"}</option>
-            {licensorDeals.map((d) => <option key={d.id} value={d.id}>{dealLabel(d)}</option>)}
-          </select>
-          <Hint error={err.deal_id}>Deals of the title&apos;s licensor.</Hint>
-        </div>
-        <p className="text-xs text-muted sm:col-span-2">Title GUID and Sling ID are generated when the title is saved.</p>
+        <p className="self-end pb-2 text-xs text-muted">Title GUID and Sling ID are generated when the title is saved.</p>
+        {onRemove && (
+          <div className="sm:col-span-2">
+            <button type="button" onClick={onRemove} className="text-xs text-muted underline hover:text-red-600">Remove this title</button>
+          </div>
+        )}
       </Section>
-
-
-      {state.error && <ErrorBox>{state.error}</ErrorBox>}
-      <SubmitRow pending={pending} label="Add title" note="Only Title is required." />
-    </ActionForm>
+    </form>
   );
 }
 
@@ -182,17 +271,18 @@ function NumberWithLast({ name, label, value, onChange, last, onLast, canLast, h
   name: string; label: string; value: string; onChange: (v: string) => void;
   last: boolean; onLast: (v: boolean) => void; canLast: boolean; hint?: string; error?: string;
 }) {
+  const id = useFieldId(name);
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <Label htmlFor={name}>{label}</Label>
+        <Label htmlFor={id}>{label}</Label>
         <label className={`flex items-center gap-1.5 text-xs ${canLast ? "text-muted" : "text-muted/50"}`}>
           <input type="checkbox" checked={last && canLast} disabled={!canLast} onChange={(e) => onLast(e.target.checked)} className="size-3.5 accent-accent" />
           Last one
         </label>
       </div>
       <input
-        id={name} name={name} type="number" min={0} value={value}
+        id={id} name={name} type="number" min={0} value={value}
         readOnly={last && canLast} onChange={(e) => onChange(e.target.value)}
         aria-invalid={!!error} className={`${inputCls} read-only:bg-subtle read-only:text-muted`}
       />
