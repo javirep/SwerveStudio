@@ -71,7 +71,7 @@ export function TitleForm({ options }: { options: IngestOptions }) {
     <ActionForm action={action}>
       {state.error && <ErrorBox>{state.error}{Object.keys(err).length > 0 && " See the highlighted fields."}</ErrorBox>}
 
-      <Section title="Basics" aside={<IngestInFrequency licensor={licensor} />}>
+      <Section title="Title" aside={<IngestInFrequency licensor={licensor} />}>
         {err.send_to_frequency && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{err.send_to_frequency}</p>}
         <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
         <div>
@@ -122,9 +122,6 @@ export function TitleForm({ options }: { options: IngestOptions }) {
           <Select name="rating" label="Rating" options={RATINGS} error={err.rating} value={rating ?? (isSeries ? "TV-G" : "G")} onChange={setRating} />
           <CountrySelect name="country_of_origin" label="Country of origin" countries={options.countries} error={err.country_of_origin} />
         </div>
-      </Section>
-
-      <Section title="Classification">
         <GenrePicker genres={options.genres} error={err.genres} />
         <Select name="sling_category" label="Sling category" options={SLING_CATEGORIES} error={err.sling_category} />
         <Input name="analytics_category" label="Analytics category" error={err.analytics_category} />
@@ -132,9 +129,6 @@ export function TitleForm({ options }: { options: IngestOptions }) {
           <input type="checkbox" name="women" className="size-4 accent-accent" />
           Women&apos;s content
         </label>
-      </Section>
-
-      <Section title="Files">
         <p className="text-xs text-muted sm:col-span-2">
           Before saving, the files are checked in Wasabi. The video, captions and thumbnail must be at the file path under the
           asset filename (.mp4, .srt, .jpg), or somewhere in the licensor&apos;s folder under the asset or original filename,
@@ -147,9 +141,6 @@ export function TitleForm({ options }: { options: IngestOptions }) {
         <Input name="original_art_filename" label="Original art filename" error={err.original_art_filename} />
         <Input name="textless_art_filename" label="Textless art filename" hint="Empty: the series' background art." error={err.textless_art_filename} />
         <Input name="vertical_art_filename" label="Vertical art filename" hint="Empty: the series' vertical art." error={err.vertical_art_filename} />
-      </Section>
-
-      <Section title="Distribution">
         <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
         <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
         <div>
