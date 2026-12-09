@@ -37,7 +37,6 @@ export async function ingestTitles(prev: TitlesState, blocks: { key: string; val
       if (k.startsWith("$")) continue;
       body[k] = k === "genres" ? [v].flat().map(String) : String(Array.isArray(v) ? v[0] : v);
     }
-    body.women = values?.women === "on";
     body.send_to_frequency = values?.send_to_frequency === "on";
     try {
       const t = await createTitle(body, { by: user.email, source: "app" });

@@ -162,23 +162,25 @@ function TitleBlock({ options, seed, number, failure, formRef, report, onRemove,
         {failure && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{failure.error}</p>}
         {err.send_to_frequency && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{err.send_to_frequency}</p>}
         <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <div>
-          <Label htmlFor={id.licensor}>Licensor</Label>
-          <select id={id.licensor} name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
-            <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
-            {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-          <Hint error={err.licensor_id} />
+        <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+          <div>
+            <Label htmlFor={id.licensor}>Licensor</Label>
+            <select id={id.licensor} name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
+              <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
+              {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            <Hint error={err.licensor_id} />
+          </div>
+          <div>
+            <Label htmlFor={id.deal}>Deal</Label>
+            <select id={id.deal} name="deal_id" defaultValue="" key={licensor?.id ?? "none"} disabled={!licensor} aria-invalid={!!err.deal_id} className={inputCls}>
+              <option value="">{!licensor ? "Pick a licensor first" : licensorDeals.length ? "—" : "No deals for this licensor"}</option>
+              {licensorDeals.map((d) => <option key={d.id} value={d.id}>{dealLabel(d)}</option>)}
+            </select>
+            <Hint error={err.deal_id}>Deals of the title&apos;s licensor.</Hint>
+          </div>
+          <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
         </div>
-        <div>
-          <Label htmlFor={id.deal}>Deal</Label>
-          <select id={id.deal} name="deal_id" defaultValue="" key={licensor?.id ?? "none"} disabled={!licensor} aria-invalid={!!err.deal_id} className={inputCls}>
-            <option value="">{!licensor ? "Pick a licensor first" : licensorDeals.length ? "—" : "No deals for this licensor"}</option>
-            {licensorDeals.map((d) => <option key={d.id} value={d.id}>{dealLabel(d)}</option>)}
-          </select>
-          <Hint error={err.deal_id}>Deals of the title&apos;s licensor.</Hint>
-        </div>
-        <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
         {isSeries && (
           <div className="grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
             <div>
@@ -221,10 +223,6 @@ function TitleBlock({ options, seed, number, failure, formRef, report, onRemove,
         <GenrePicker genres={options.genres} error={err.genres} />
         <Select name="sling_category" label="Sling category" options={SLING_CATEGORIES} error={err.sling_category} />
         <Input name="analytics_category" label="Analytics category" error={err.analytics_category} />
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" name="women" className="size-4 accent-accent" />
-          Women&apos;s content
-        </label>
         <p className="text-xs text-muted sm:col-span-2">
           Before saving, the files are checked in Wasabi. The video, captions and thumbnail must be at the file path under the
           asset filename (.mp4, .srt, .jpg), or somewhere in the licensor&apos;s folder under the asset or original filename,
