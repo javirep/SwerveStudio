@@ -47,6 +47,7 @@ async function LicensorsTable({ searchParams }: { searchParams: Promise<SearchPa
             <tr key={l.id} className="hover:bg-subtle/50">
               <td className="px-3 py-2 font-medium">{l.name}</td>
               <td className="px-3 py-2 font-mono text-xs">{l.code ?? <Dash />}</td>
+              <td className="px-3 py-2">{l.channel?.name ?? <Dash />}</td>
               <td className="px-3 py-2 text-right tabular-nums">
                 {l.series_count ? <Link className="hover:text-accent" href={`/titles-tracker/series?licensor=${l.id}`}>{fmtNumber(l.series_count)}</Link> : <Dash />}
               </td>

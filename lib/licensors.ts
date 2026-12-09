@@ -8,7 +8,28 @@ import { db } from "./db";
 export const LICENSOR_SPEC: Spec = {
   name: { type: "text", required: true, max: 200 },
   code: { type: "text", max: 10, pattern: [/^[A-Za-z0-9]{2,10}$/, "2–10 letters or digits (e.g. MEID)"] },
+  primary_channel_id: { type: "uuid" },    // channels.id: the Frequency channel (and MRSS feed) its titles go to
+  primary_channel: { type: "text" },       // or the channel's name or Frequency channel id (e.g. "The Don Lemon Channel", "1741")
 };
+
+// primary_channel (name or Frequency channel id) → primary_channel_id, and checks the id exists. Leaves the values otherwise as they are.
+async function resolveChannel(values: Record<string, unknown>) {
+  if ("primary_channel" in values) {
+    const ref = values.primary_channel;
+    delete values.primary_channel;
+    if (ref == null) { values.primary_channel_id = null; return; }
+    const r = await db().from("channels").select("id, name, frequency_channel_id");
+    if (r.error) dbError(r.error);
+    const k = String(ref).trim().toLowerCase();
+    const ch = r.data.find((c) => c.name.toLowerCase() === k || String(c.frequency_channel_id) === k);
+    if (!ch) throw new ApiError(400, "Some fields are invalid.", { primary_channel: `Unknown channel. Use one of: ${r.data.map((c) => `${c.name} (${c.frequency_channel_id})`).join(", ")}.` });
+    values.primary_channel_id = ch.id;
+  } else if (values.primary_channel_id) {
+    const r = await db().from("channels").select("id").eq("id", values.primary_channel_id as string).maybeSingle();
+    if (r.error) dbError(r.error);
+    if (!r.data) throw new ApiError(400, "Some fields are invalid.", { primary_channel_id: "No channel with this id." });
+  }
+}
 
 // Validates and saves a new licensor. Throws ApiError for anything the caller got wrong.
 // Used by POST /api/licensors and the Ingest page's Licensor tab.
@@ -16,6 +37,7 @@ export async function createLicensor(body: Record<string, unknown>) {
   const { values, errors } = validate(body, LICENSOR_SPEC);
   throwIfErrors(errors);
   if (values.code) values.code = String(values.code).toUpperCase();
+  await resolveChannel(values);
 
   const { data, error } = await db().from("licensors").insert(values).select().single();
   if (error) dbError(error);
@@ -44,6 +66,7 @@ export async function updateLicensor(id: string, body: Record<string, unknown>) 
   const locked = await lockedLicensorFields(id);
   throwIfErrors(lockErrors(values, current, locked));
   for (const key of Object.keys(locked)) delete values[key];
+  await resolveChannel(values);
   if (!Object.keys(values).length) return current;
 
   const { data, error } = await db().from("licensors").update(values).eq("id", id).select().single();

@@ -42,7 +42,6 @@ export type TitleDetail = TitleRow & {
   original_art_filename: string | null;
   textless_art_filename: string | null;
   vertical_art_filename: string | null;
-  women: boolean;
   tms_id: string | null;
   ad_break_frames: string[] | null;
   sling_id: string | null;
@@ -227,6 +226,7 @@ export type LicensorRow = {
   id: string;
   name: string;
   code: string | null;
+  channel: { name: string } | null; // primary channel
   series_count: number;
   title_count: number;
   archived_count: number;
@@ -234,7 +234,7 @@ export type LicensorRow = {
 
 export async function listLicensors(): Promise<LicensorRow[]> {
   const [lic, stats] = await Promise.all([
-    (await dbAtRequest()).from("licensors").select("id, name, code").is("deleted_at", null).order("name"),
+    (await dbAtRequest()).from("licensors").select("id, name, code, channel:channels(name)").is("deleted_at", null).order("name"),
     (await dbAtRequest()).from("licensor_stats").select("licensor_id, series_count, title_count, archived_count"),
   ]);
   const byId = new Map(
@@ -242,7 +242,7 @@ export async function listLicensors(): Promise<LicensorRow[]> {
       (s) => [s.licensor_id, s],
     ),
   );
-  return (check(lic) as { id: string; name: string; code: string | null }[]).map((l) => ({
+  return (check(lic) as unknown as { id: string; name: string; code: string | null; channel: { name: string } | null }[]).map((l) => ({
     ...l,
     series_count: byId.get(l.id)?.series_count ?? 0,
     title_count: byId.get(l.id)?.title_count ?? 0,
@@ -321,11 +321,17 @@ export async function ingestOptions(): Promise<IngestOptions> {
 }
 
 // ── Edit pages ───────────────────────────────────────────────────────────────
-export type LicensorDetail = { id: string; name: string; code: string | null };
+export type LicensorDetail = { id: string; name: string; code: string | null; primary_channel_id: string | null };
+export type ChannelOption = { id: string; name: string; feed_enabled: boolean };
+
+// Frequency channels, for the licensor form's Primary channel.
+export async function channelOptions(): Promise<ChannelOption[]> {
+  return check(await (await dbAtRequest()).from("channels").select("id, name, feed_enabled").order("name")) as ChannelOption[];
+}
 
 export async function getLicensor(id: string): Promise<LicensorDetail | null> {
   return check(
-    await (await dbAtRequest()).from("licensors").select("id, name, code").eq("id", id).is("deleted_at", null).maybeSingle(),
+    await (await dbAtRequest()).from("licensors").select("id, name, code, primary_channel_id").eq("id", id).is("deleted_at", null).maybeSingle(),
   ) as LicensorDetail | null;
 }
 

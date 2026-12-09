@@ -30,6 +30,9 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`; upd
 | `name` | required, unique |
 | `code` | optional, 2–10 letters/digits, unique, saved upper-case |
 
+Licensors also take `primary_channel_id` (a channel id) or `primary_channel` (the channel's name or Frequency channel
+id, e.g. `"1741"`): the Frequency channel, and so the MRSS feed, its titles go to. Empty clears it.
+
 ### POST /api/series
 
 | Field | Rules |
@@ -70,7 +73,6 @@ the response is `{ "data": [{ "index", "status", "data" | "error", "details" }],
 | `asset_filename`, `file_path` | generated when missing, with the Master Tracker formulas (from licensor, series, season and episode) |
 | `deal_id` | id of a deal in the deals table |
 | `sling_category` | MMA, Bare Knuckle, Boxing, Movies / Documentries, Pub Sports, Other Sports, Podcasts |
-| `women` | true / false |
 | `tags`, `main_cast`, `original_video_filename`, `original_captions_filename`, `original_art_filename`, `textless_art_filename`, `vertical_art_filename`, `tms_id`, `analytics_category` | optional |
 | `send_to_frequency` | true: also add it to its licensor's primary channel MRSS feed (see [Frequency MRSS feeds](#frequency-mrss-feeds)). Checked before saving: refused when the licensor has no primary channel or its feed isn't run by Swerve Studio. The response then has `frequency` with the publish result. |
 
