@@ -299,19 +299,22 @@ export type IngestOptions = {
   deals: (DealSummary & { licensor_id: string })[];
   genres: string[];
   countries: { code: string; name: string }[];
+  channels: { id: string; name: string; feed_enabled: boolean; frequency_channel_id: number }[];
 };
 
 // Choices for the Ingest Titles form.
 export async function ingestOptions(): Promise<IngestOptions> {
   const db = await dbAtRequest();
-  const [series, licensors, genres, countries, deals] = await Promise.all([
+  const [series, licensors, genres, countries, deals, channels] = await Promise.all([
     db.from("series").select("id, name, licensor_id").is("deleted_at", null).order("name").limit(5000),
     db.from("licensors").select("id, name, code, channel:channels(name, feed_enabled)").is("deleted_at", null).order("name"),
     db.from("genres").select("name").order("name"),
     db.from("countries").select("code, name").order("name"),
     db.from("deals").select("id, licensor_id, counterparty, start_date, end_date").order("start_date", { ascending: false }),
+    db.from("channels").select("id, name, feed_enabled, frequency_channel_id").order("name"),
   ]);
   return {
+    channels: check(channels) as IngestOptions["channels"],
     series: check(series) as IngestOptions["series"],
     licensors: check(licensors) as unknown as IngestOptions["licensors"],
     deals: check(deals) as IngestOptions["deals"],
@@ -337,6 +340,7 @@ export async function getLicensor(id: string): Promise<LicensorDetail | null> {
 
 // Choices for the Edit title / series forms.
 export type EditOptions = Pick<IngestOptions, "licensors" | "deals" | "genres" | "countries">;
+
 export async function editOptions(): Promise<EditOptions> {
   const db = await dbAtRequest();
   const [licensors, genres, countries, deals] = await Promise.all([

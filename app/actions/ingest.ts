@@ -12,36 +12,63 @@ export type IngestState = { error?: string; fieldErrors?: Record<string, string>
 
 // The Ingest page's forms (Title, Series, Licensor). Same validation as the POST /api endpoints;
 // on success they open what was created.
-// Several titles from the Add title form, saved one after the other. Each block's values arrive as a plain object
-// (field → value, genres as a list). Saved titles are kept in `done` across submissions so they're never sent twice;
-// blocks with errors stay on the form with their errors. One title saved and nothing failed: open it.
+// The Ingest page's batch: licensors, series and titles (typed in, or imported from an .xlsx), saved in that order so
+// titles can use a series or licensor added in the same batch. Each block's values arrive as a plain object (field →
+// value, genres as a list). Saved blocks are kept in `done` across submissions so they're never sent twice; blocks with
+// errors stay on the form with them. One title saved and nothing else: open it.
+export type BlockKind = "licensors" | "series" | "titles";
 export type TitleBlockValues = Record<string, string | string[]>;
+export type BatchBlock = { key: string; kind: BlockKind; values: TitleBlockValues };
 export type TitlesState = {
-  done: { key: string; id: string; title: string; frequency?: string }[];
+  done: { key: string; kind: BlockKind; id: string; label: string; href: string; note?: string }[];
   failed: Record<string, { error: string; fieldErrors?: Record<string, string> }>;
   error?: string;
 };
 
-export async function ingestTitles(prev: TitlesState, blocks: { key: string; values: TitleBlockValues }[]): Promise<TitlesState> {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ORDER: BlockKind[] = ["licensors", "series", "titles"];
+
+export async function ingestBatch(prev: TitlesState, blocks: BatchBlock[]): Promise<TitlesState> {
   const user = await getCurrentUser();
   if (!user) return { ...prev, error: "Your session has expired. Sign in again." };
-  if (!hasRole(user, "editor")) return { ...prev, error: "Only editors and admins can add or change titles." };
+  if (!hasRole(user, "editor")) return { ...prev, error: "Only editors and admins can add licensors, series or titles." };
   if (!Array.isArray(blocks) || !blocks.length) return { ...prev, error: "Nothing to save." };
-  if (blocks.length > 50) return { ...prev, error: "At most 50 titles at a time." };
+  if (blocks.length > 200) return { ...prev, error: "At most 200 rows at a time." };
 
   const done = [...prev.done];
   const failed: TitlesState["failed"] = {};
-  for (const { key, values } of blocks) {
+  const sorted = [...blocks].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  for (const { key, kind, values } of sorted) {
     const body: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(values ?? {})) {
       if (k.startsWith("$")) continue;
       body[k] = k === "genres" ? [v].flat().map(String) : String(Array.isArray(v) ? v[0] : v);
     }
-    body.send_to_frequency = values?.send_to_frequency === "on";
+    // A licensor or channel that isn't an id yet (new in this batch, or typed in a file) is sent by name.
+    if (typeof body.licensor_id === "string" && body.licensor_id && !UUID_RE.test(body.licensor_id)) {
+      body.licensor = body.licensor_id;
+      delete body.licensor_id;
+    }
+    if (typeof body.primary_channel_id === "string" && body.primary_channel_id && !UUID_RE.test(body.primary_channel_id)) {
+      body.primary_channel = body.primary_channel_id;
+      delete body.primary_channel_id;
+    }
     try {
-      const t = await createTitle(body, { by: user.email, source: "app" });
-      const f = t.frequency as { published: boolean; error?: string } | undefined;
-      done.push({ key: String(key), id: t.id, title: String(t.title), frequency: f ? (f.published ? "sent to Frequency" : `not sent to Frequency: ${f.error}`) : undefined });
+      if (kind === "licensors") {
+        const l = await createLicensor(body);
+        done.push({ key, kind, id: l.id, label: `Licensor ${l.name}`, href: `/titles-tracker/licensors?q=${encodeURIComponent(l.name)}` });
+      } else if (kind === "series") {
+        const s = await createSeries(body);
+        done.push({ key, kind, id: String(s.id), label: `Series ${String(s.name)}`, href: `/titles-tracker/series/${s.id}` });
+      } else {
+        body.send_to_frequency = values?.send_to_frequency === "on";
+        const t = await createTitle(body, { by: user.email, source: "app" });
+        const f = t.frequency as { published: boolean; error?: string } | undefined;
+        done.push({
+          key, kind, id: t.id, label: String(t.title), href: `/titles-tracker/titles/${t.id}`,
+          note: f ? (f.published ? "sent to Frequency" : `not sent to Frequency: ${f.error}`) : undefined,
+        });
+      }
     } catch (e) {
       if (e instanceof ApiError) {
         const d = e.details;
@@ -55,8 +82,8 @@ export async function ingestTitles(prev: TitlesState, blocks: { key: string; val
     }
   }
   const failures = Object.keys(failed).length;
-  if (done.length === 1 && !failures && !prev.done.length) redirect(`/titles-tracker/titles/${done[0].id}`);
-  return { done, failed, error: failures ? `${failures} title${failures === 1 ? " wasn't" : "s weren't"} added. See the highlighted fields.` : undefined };
+  if (done.length === 1 && done[0].kind === "titles" && !failures && !prev.done.length) redirect(done[0].href);
+  return { done, failed, error: failures ? `${failures} ${failures === 1 ? "row wasn't" : "rows weren't"} added. See the highlighted fields.` : undefined };
 }
 
 export async function ingestSeries(_prev: IngestState, formData: FormData): Promise<IngestState> {

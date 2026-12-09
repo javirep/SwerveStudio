@@ -59,7 +59,7 @@ the response is `{ "data": [{ "index", "status", "data" | "error", "details" }],
 | `title` | required |
 | `id` | optional Title GUID (generated when missing) |
 | `type` | Movie, Series, Event, Live Event |
-| `series_id` | must be an existing series |
+| `series_id` / `series` | an existing series, by id or by name (exact, ignoring case) |
 | `season_number`, `episode_number` | whole numbers |
 | `licensor_id` / `licensor` | id, name or code; defaults to the series' licensor |
 | `genres` | Roku genre names |

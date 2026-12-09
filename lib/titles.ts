@@ -20,6 +20,7 @@ export const TITLE_SPEC: Spec = {
   title: { type: "text", required: true, max: 300 },
   type: { type: "text", oneOf: TITLE_TYPES },
   series_id: { type: "uuid" },
+  series: { type: "text" }, // or the series' name (exact, ignoring case)
   season_number: { type: "int", min: 0 },
   episode_number: { type: "int", min: 0 },
   licensor_id: { type: "uuid" },
@@ -48,6 +49,19 @@ export const TITLE_SPEC: Spec = {
   deal_id: { type: "uuid" }, // deals.id
 };
 
+// series (a name) → series_id. Throws a 400 when no active series has that name, or several do.
+async function resolveSeriesName(values: Record<string, unknown>) {
+  if (!("series" in values)) return;
+  const name = values.series;
+  delete values.series;
+  if (name == null || values.series_id) return;
+  const r = await db().from("series").select("id").ilike("name", String(name).replace(/[%_\\]/g, "\\$&")).is("deleted_at", null).limit(2);
+  if (r.error) dbError(r.error);
+  if (r.data.length !== 1)
+    throw new ApiError(400, "Some fields are invalid.", { series: r.data.length ? `Several series are named "${name}". Send series_id.` : `No series named "${name}".` });
+  values.series_id = r.data[0].id;
+}
+
 // Validates and saves a new title (and its genres). Throws ApiError for anything the caller got wrong.
 // Used by POST /api/titles and the Ingest Titles form.
 // send_to_frequency: true also adds it to its licensor's primary channel MRSS feed (lib/frequency-feeds.ts).
@@ -57,6 +71,7 @@ export async function createTitle(input: Record<string, unknown>, opts: { by: st
     throw new ApiError(400, "Some fields are invalid.", { send_to_frequency: "Must be true or false." });
   const { values, errors } = validate(body, TITLE_SPEC);
   throwIfErrors(errors);
+  await resolveSeriesName(values);
 
   const { licensor, genres: genreNames, ...row } = values;
   let series: { id: string; name: string; licensor_id: string | null; background_art_filename: string | null; vertical_art_filename: string | null } | null = null;
@@ -152,6 +167,7 @@ export async function updateTitle(id: string, body: Record<string, unknown>) {
 
   const { values, errors } = validateUpdate(body, TITLE_SPEC);
   throwIfErrors(errors);
+  await resolveSeriesName(values);
   if ("licensor" in values) {
     values.licensor_id = values.licensor ? await resolveLicensor(undefined, values.licensor) : null;
     delete values.licensor;
