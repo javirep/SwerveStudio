@@ -181,7 +181,8 @@ function IngestInFrequency({ licensor }: { licensor?: IngestOptions["licensors"]
     : `${ch.name}'s MRSS feed isn't run by Swerve Studio yet.`;
   return (
     <label title={why} className={`flex items-center gap-2 text-sm ${ch?.feed_enabled ? "" : "text-muted"}`}>
-      <input type="checkbox" name="send_to_frequency" defaultChecked disabled={!ch?.feed_enabled} className="size-4 accent-accent" />
+      {/* Ticked by default once it can be used; the key resets it when that changes. */}
+      <input type="checkbox" name="send_to_frequency" key={ch?.feed_enabled ? "on" : "off"} defaultChecked={!!ch?.feed_enabled} disabled={!ch?.feed_enabled} className="size-4 accent-accent" />
       Ingest in Frequency
     </label>
   );
