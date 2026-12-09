@@ -98,10 +98,12 @@ export function GenrePicker({ genres, error, initial = [] }: { genres: string[];
 }
 
 // ── Small building blocks ───────────────────────────────────────────────────
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+// aside: shown on the top-right of the border, opposite the title.
+export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className="rounded-lg border border-line bg-surface p-5">
+    <fieldset className="relative rounded-lg border border-line bg-surface p-5">
       <legend className="px-1 text-sm font-semibold">{title}</legend>
+      {aside && <div className="absolute -top-3 right-4 bg-surface px-1">{aside}</div>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );

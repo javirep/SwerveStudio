@@ -71,7 +71,8 @@ export function TitleForm({ options }: { options: IngestOptions }) {
     <ActionForm action={action}>
       {state.error && <ErrorBox>{state.error}{Object.keys(err).length > 0 && " See the highlighted fields."}</ErrorBox>}
 
-      <Section title="Basics">
+      <Section title="Basics" aside={<IngestInFrequency licensor={licensor} />}>
+        {err.send_to_frequency && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{err.send_to_frequency}</p>}
         <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
         {isSeries && (
@@ -164,24 +165,25 @@ export function TitleForm({ options }: { options: IngestOptions }) {
         <p className="text-xs text-muted sm:col-span-2">Title GUID and Sling ID are generated when the title is saved.</p>
       </Section>
 
-      <Section title="Frequency">
-        <div className="sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="send_to_frequency" disabled={!licensor?.channel?.feed_enabled} className="size-4 accent-accent" />
-            Send to Frequency
-          </label>
-          <Hint error={err.send_to_frequency}>
-            {!licensor ? "Pick a licensor first."
-              : !licensor.channel ? `${licensor.name} has no primary channel.`
-              : licensor.channel.feed_enabled ? `Adds it to ${licensor.channel.name}'s MRSS feed, which Frequency ingests from.`
-              : `${licensor.channel.name}'s MRSS feed isn't run by Swerve Studio yet.`}
-          </Hint>
-        </div>
-      </Section>
 
       {state.error && <ErrorBox>{state.error}</ErrorBox>}
       <SubmitRow pending={pending} label="Add title" note="Only Title is required." />
     </ActionForm>
+  );
+}
+
+// "Ingest in Frequency": adds the title to its licensor's primary channel MRSS feed. The tooltip says why it's off.
+function IngestInFrequency({ licensor }: { licensor?: IngestOptions["licensors"][number] }) {
+  const ch = licensor?.channel;
+  const why = !licensor ? "Pick a licensor first."
+    : !ch ? `${licensor.name} has no primary channel.`
+    : ch.feed_enabled ? `Adds it to ${ch.name}'s MRSS feed, which Frequency ingests from.`
+    : `${ch.name}'s MRSS feed isn't run by Swerve Studio yet.`;
+  return (
+    <label title={why} className={`flex items-center gap-2 text-sm ${ch?.feed_enabled ? "" : "text-muted"}`}>
+      <input type="checkbox" name="send_to_frequency" disabled={!ch?.feed_enabled} className="size-4 accent-accent" />
+      Ingest in Frequency
+    </label>
   );
 }
 
