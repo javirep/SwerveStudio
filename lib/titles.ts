@@ -40,7 +40,6 @@ export const TITLE_SPEC: Spec = {
   original_art_filename: { type: "text" },
   textless_art_filename: { type: "text" },
   vertical_art_filename: { type: "text" },
-  women: { type: "bool" },
   tms_id: { type: "text" },
   ad_break_frames: { type: "textList", pattern: [/^\d{2}:[0-5]\d:[0-5]\d;[0-2]\d$/, "a timecode HH:MM:SS;FF"] },
   sling_id: { type: "text", pattern: SLING_ID },

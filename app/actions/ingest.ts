@@ -70,7 +70,7 @@ export async function ingestLicensor(_prev: IngestState, formData: FormData): Pr
 
 // The Edit pages. Every field on the form is sent, so emptying one clears it; locked fields aren't on the form.
 export async function editTitle(id: string, _prev: IngestState, formData: FormData): Promise<IngestState> {
-  const extra = { women: formData.get("women") === "on", genres: formData.getAll("genres").map(String) };
+  const extra = { genres: formData.getAll("genres").map(String) };
   return save(formData, "titles", extra, (body) => updateTitle(id, body), () => `/titles-tracker/titles/${id}`);
 }
 

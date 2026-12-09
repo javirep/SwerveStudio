@@ -85,7 +85,6 @@ const TABLES = {
       "Original Art Filename": ["original_art_filename", "text"],
       "Textless Art Filename": ["textless_art_filename", "text"],
       "Vertical Art Filename": ["vertical_art_filename", "text"],
-      "Women": ["women", "bool"],
       "TMS ID": ["tms_id", "text"],
       "Ad Breaks Frames": ["ad_break_frames", "array"],
       "Sling ID": ["sling_id", "text"],

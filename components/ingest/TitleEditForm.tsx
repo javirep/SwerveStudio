@@ -63,10 +63,6 @@ export function TitleEditForm({ title: t, options, locked }: { title: TitleDetai
           <GenrePicker genres={options.genres} error={err.genres} initial={t.genres} />
           <Select name="sling_category" label="Sling category" options={SLING_CATEGORIES} error={err.sling_category} defaultValue={t.sling_category ?? ""} />
           <Input name="analytics_category" label="Analytics category" error={err.analytics_category} defaultValue={t.analytics_category ?? ""} />
-          <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" name="women" defaultChecked={t.women} className="size-4 accent-accent" />
-            Women&apos;s content
-          </label>
         </Section>
 
         <Section title="Files">

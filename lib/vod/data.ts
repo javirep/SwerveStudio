@@ -83,7 +83,6 @@ function toVideo(r: TitleRow, series?: SeriesModel): VideoModel {
     originalArtFilename: s(r.original_art_filename),
     textlessArtFilename: s(r.textless_art_filename),
     verticalArtFilename: s(r.vertical_art_filename),
-    women: r.women ? "TRUE" : "FALSE",
     TMSID: s(r.tms_id),
     adBreaks: list(r.ad_break_frames),
     slingCategory: s(r.sling_category),

@@ -48,7 +48,6 @@ export type VideoModel = {
   artFilename: string;
   textlessArtFilename: string;
   verticalArtFilename: string;
-  women: string;
   TMSID: string;
   adBreaks: string; // "HH:MM:SS;FF, HH:MM:SS;FF"
   slingCategory: string;

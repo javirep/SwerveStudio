@@ -46,7 +46,6 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
           <Field label="Release date">{t.release_date}</Field>
           <Field label="Duration">{fmtDuration(t.duration_minutes)}</Field>
           <Field label="Country of origin">{t.country ? `${t.country.name} (${t.country.code})` : null}</Field>
-          <Field label="Women's sports">{t.women ? "Yes" : "No"}</Field>
           <Field label="Deal">{t.deal ? dealLabel(t.deal) : null}</Field>
           {archived && <Field label="Archived at">{t.archived_at?.slice(0, 10)}</Field>}
         </Section>
