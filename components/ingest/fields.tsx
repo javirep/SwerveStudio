@@ -103,7 +103,7 @@ export function Section({ title, aside, children }: { title: string; aside?: Rea
   return (
     <fieldset className="relative rounded-lg border border-line bg-surface p-5">
       <legend className="px-1 text-sm font-semibold">{title}</legend>
-      {aside && <div className="absolute -top-[7px] right-4 bg-surface px-1">{aside}</div>}
+      {aside && <div className="absolute -top-[2px] right-4 bg-surface px-1">{aside}</div>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
