@@ -74,9 +74,17 @@ export function TitleForm({ options }: { options: IngestOptions }) {
       <Section title="Basics" aside={<IngestInFrequency licensor={licensor} />}>
         {err.send_to_frequency && <p role="alert" className="text-xs text-red-600 sm:col-span-2">{err.send_to_frequency}</p>}
         <Input name="title" label="Title" required error={err.title} className="sm:col-span-2" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <div>
+          <Label htmlFor="licensor_id">Licensor</Label>
+          <select id="licensor_id" name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
+            <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
+            {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <Hint error={err.licensor_id} />
+        </div>
         <Select name="type" label="Type" options={TYPES} error={err.type} value={type} onChange={setType} />
         {isSeries && (
-          <>
+          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
             <div>
               <Label htmlFor="series-name">Series</Label>
               <input
@@ -92,41 +100,31 @@ export function TitleForm({ options }: { options: IngestOptions }) {
                 {options.series.map((s) => <option key={s.id} value={s.name} />)}
               </datalist>
               <input type="hidden" name="series_id" value={series?.id ?? ""} />
-              <Hint error={err.series_id ?? (seriesText.trim() && !series ? "No series with this name. Pick one from the list." : undefined)} />
+              <Hint error={err.series_id ?? (seriesText.trim() && !series ? "No series with this name. Pick one from the list." : undefined)}>{lastHint}</Hint>
             </div>
             <NumberWithLast
               name="season_number" label="Season" value={seasonValue} onChange={setSeason}
-              last={seasonLast} onLast={setSeasonLast} canLast={!!seasons} hint={lastHint} error={err.season_number}
+              last={seasonLast} onLast={setSeasonLast} canLast={!!seasons} error={err.season_number}
             />
             <NumberWithLast
               name="episode_number" label="Episode" value={episodeValue} onChange={setEpisode}
               last={episodeLast} onLast={setEpisodeLast} canLast={!!seasons} error={err.episode_number}
-              hint={seasons ? `Last in season ${Number(seasonValue) || 0}: E${lastEpisode}` : undefined}
+              hint={seasons ? `Last in S${Number(seasonValue) || 0}: E${lastEpisode}` : undefined}
             />
-          </>
+          </div>
         )}
-        <div>
-          <Label htmlFor="licensor_id">Licensor</Label>
-          <select id="licensor_id" name="licensor_id" value={licensorId} onChange={(e) => setLicensorId(e.target.value)} aria-invalid={!!err.licensor_id} className={inputCls}>
-            <option value="">{series ? `Same as series (${seriesLicensor?.name ?? "none"})` : "—"}</option>
-            {options.licensors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-          <Hint error={err.licensor_id} />
-        </div>
-        <Input name="release_date" label="Release date" type="date" error={err.release_date} />
-        <Input name="duration_minutes" label="Duration (minutes)" type="number" min={0} step="any" error={err.duration_minutes} />
-      </Section>
-
-      <Section title="Descriptions">
         <Text name="synopsis" label="Synopsis" max={250} error={err.synopsis} />
         <Text name="short_synopsis" label="Short synopsis" max={110} error={err.short_synopsis} />
         <Input name="main_cast" label="Main cast" error={err.main_cast} />
         <Input name="tags" label="Tags" hint="Separate with commas." error={err.tags} />
+        <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+          <Input name="release_date" label="Release date" type="date" error={err.release_date} />
+          <Select name="rating" label="Rating" options={RATINGS} error={err.rating} value={rating ?? (isSeries ? "TV-G" : "G")} onChange={setRating} />
+          <CountrySelect name="country_of_origin" label="Country of origin" countries={options.countries} error={err.country_of_origin} />
+        </div>
       </Section>
 
       <Section title="Classification">
-        <Select name="rating" label="Rating" options={RATINGS} error={err.rating} value={rating ?? (isSeries ? "TV-G" : "G")} onChange={setRating} />
-        <CountrySelect name="country_of_origin" label="Country of origin" countries={options.countries} error={err.country_of_origin} />
         <GenrePicker genres={options.genres} error={err.genres} />
         <Select name="sling_category" label="Sling category" options={SLING_CATEGORIES} error={err.sling_category} />
         <Input name="analytics_category" label="Analytics category" error={err.analytics_category} />

@@ -58,7 +58,7 @@ A successful create returns **201** with `{ "data": { ...the saved row } }`; upd
 | `genres` | Roku genre names |
 | `synopsis` / `short_synopsis` | max 250 / 110 characters |
 | `rating` | as for series |
-| `duration_minutes` | number |
+| `duration_minutes` | number; when missing, read from the video in Wasabi (its MP4 header) |
 | `release_date` | YYYY-MM-DD |
 | `country_of_origin` | ISO 2-letter code |
 | `ad_break_frames` | timecodes `HH:MM:SS;FF` (array or comma-separated) |

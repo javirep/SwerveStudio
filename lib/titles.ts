@@ -6,9 +6,11 @@ import {
 } from "./api";
 import { db } from "./db";
 import { feedChannelFor, sendToFrequency, type PublishResult } from "./frequency-feeds";
+import { mp4DurationSeconds } from "./mp4";
 import { assetFilename, filePath } from "./naming";
 import type { UpdateSource } from "./platforms";
 import { prepareTitleAssets, type AssetInput } from "./title-assets";
+import { head } from "./wasabi";
 
 export const TITLE_TYPES = ["Movie", "Series", "Event", "Live Event"] as const;
 export const SLING_CATEGORIES = ["MMA", "Bare Knuckle", "Boxing", "Movies / Documentries", "Pub Sports", "Other Sports", "Podcasts"] as const;
@@ -101,6 +103,18 @@ export async function createTitle(input: Record<string, unknown>, opts: { by: st
   const files = await prepareTitleAssets(row as unknown as AssetInput);
   Object.assign(row, files.art);
   await files.run();
+
+  // Duration, when not given: read from the video's MP4 header in Wasabi (left empty if it can't be read).
+  if (row.duration_minutes == null) {
+    const key = `${String(row.file_path).replace(/^\/+/, "").replace(/\/*$/, "/")}${row.asset_filename}.mp4`;
+    try {
+      const size = await head(key);
+      const seconds = size ? await mp4DurationSeconds(key, size) : null;
+      if (seconds) row.duration_minutes = Math.round((seconds / 60) * 100) / 100;
+    } catch (e) {
+      console.error("Couldn't read the video's duration", key, e instanceof Error ? e.message : e);
+    }
+  }
 
   const { data, error } = await db().from("titles").insert(row).select().single();
   if (error) dbError(error);
