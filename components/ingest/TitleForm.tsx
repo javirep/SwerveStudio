@@ -232,12 +232,15 @@ function TitleBlock({ options, seed, number, failure, formRef, report, onRemove,
         <Generated label="File path" value={path} empty="Needs a licensor." />
         <Input name="original_video_filename" label="Original video filename" error={err.original_video_filename} />
         <Input name="original_captions_filename" label="Original captions filename" error={err.original_captions_filename} />
-        <Input name="original_art_filename" label="Original art filename" error={err.original_art_filename} />
-        <Input name="textless_art_filename" label="Textless art filename" hint="Empty: the series' background art." error={err.textless_art_filename} />
-        <Input name="vertical_art_filename" label="Vertical art filename" hint="Empty: the series' vertical art." error={err.vertical_art_filename} />
-        <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
-        <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
-        <p className="self-end pb-2 text-xs text-muted">Title GUID and Sling ID are generated when the title is saved.</p>
+        <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+          <Input name="original_art_filename" label="Original art filename" error={err.original_art_filename} />
+          <Input name="textless_art_filename" label="Textless art filename" hint="Empty: the series' background art." error={err.textless_art_filename} />
+          <Input name="vertical_art_filename" label="Vertical art filename" hint="Empty: the series' vertical art." error={err.vertical_art_filename} />
+        </div>
+        <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+          <Input name="ad_break_frames" label="Ad breaks (optional)" placeholder="00:12:30;15, 00:25:10;00" hint="Timecodes HH:MM:SS;FF, separated by commas." error={err.ad_break_frames} className="sm:col-span-2" />
+          <Input name="tms_id" label="TMS ID (optional)" error={err.tms_id} />
+        </div>
         {onRemove && (
           <div className="sm:col-span-2">
             <button type="button" onClick={onRemove} className="text-xs text-muted underline hover:text-red-600">Remove this title</button>
