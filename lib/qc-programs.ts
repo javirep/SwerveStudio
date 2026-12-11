@@ -22,7 +22,7 @@ export async function countQcPrograms(): Promise<number> {
   return r.count ?? 0;
 }
 
-// Oldest first, so the programs waiting longest are checked first.
+// Newest release first (titles without a release date last).
 export async function listQcPrograms(): Promise<QcProgram[]> {
   const { platformId, statusId } = await programCreatedStatus();
   const tp = await db().from("title_platforms").select("title_id, platform_ref, platform_url, updated_at, updated_by")
@@ -45,7 +45,7 @@ export async function listQcPrograms(): Promise<QcProgram[]> {
   const seriesName = new Map((s.data ?? []).map((x) => [x.id, x.name]));
   const licensorName = new Map((l.data ?? []).map((x) => [x.id, x.name]));
   const byId = new Map(t.data.map((x) => [x.id, x]));
-  return tp.data.flatMap((p) => {
+  const out = tp.data.flatMap((p) => {
     const x = byId.get(p.title_id);
     if (!x) return [];
     return [{
@@ -56,4 +56,5 @@ export async function listQcPrograms(): Promise<QcProgram[]> {
       created_at: p.updated_at, created_by: p.updated_by,
     }];
   });
+  return out.sort((a, b) => (b.release_date ?? "").localeCompare(a.release_date ?? "") || b.created_at.localeCompare(a.created_at));
 }

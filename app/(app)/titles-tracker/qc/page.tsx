@@ -15,7 +15,7 @@ export default function QcProgramsPage() {
       <div className="mb-4">
         <h2 className="text-lg font-semibold">QC programs</h2>
         <p className="text-sm text-muted">
-          Frequency programs created and waiting for QC, oldest first. Open a program in Frequency from its title, check it, then validate it here. To change its ad breaks, type the new timecodes (HH:MM:SS;FF, comma separated) before validating; they replace the title&apos;s ad breaks in Swerve Studio.
+          Frequency programs created and waiting for QC, newest release first. Open a program in Frequency from its title, check it, then validate it here. To change its ad breaks, type the new timecodes (HH:MM:SS;FF, comma separated) before validating; they replace the title&apos;s ad breaks in Swerve Studio.
         </p>
       </div>
       <Suspense fallback={<TableSkeleton rows={8} />}>
@@ -38,7 +38,7 @@ async function QcList() {
       <table className="w-full min-w-[900px] text-sm">
         <thead className="border-b border-line">
           <tr>
-            <th className={th}>Title</th><th className={th}>Series</th><th className={th}>Licensor</th>
+            <th className={th}>Title</th><th className={th}>Series</th><th className={th}>Release date</th>
             <th className={th}>Ad breaks</th><th className={th}>New ad breaks</th><th className={th} />
           </tr>
         </thead>
@@ -59,7 +59,7 @@ async function QcList() {
                 <td className={`${td} text-muted`}>
                   {r.series ?? "—"}{r.series && (r.season != null || r.episode != null) ? ` · ${seasonEpisode(r.season, r.episode)}` : ""}
                 </td>
-                <td className={`${td} text-muted`}>{r.licensor ?? "—"}</td>
+                <td className={`${td} whitespace-nowrap tabular-nums text-muted`}>{r.release_date?.slice(0, 10) ?? "—"}</td>
                 <td className={`${td} font-mono text-xs tabular-nums text-muted`}>
                   {r.ad_breaks.length ? r.ad_breaks.map((t) => <div key={t}>{t}</div>) : "—"}
                 </td>
