@@ -12,7 +12,8 @@ import { BUCKET, head, s3 } from "./wasabi";
 //
 // S3 credentials: FEEDS_AWS_ACCESS_KEY_ID / FEEDS_AWS_SECRET_ACCESS_KEY / FEEDS_AWS_REGION (.env locally, Vercel live),
 // optional FEEDS_S3_BUCKET (default swervetitles) and FEEDS_PUBLIC_BASE (the CloudFront address).
-// Media links are signed Wasabi links valid for 7 days, so feeds are republished daily (/api/cron/frequency-feeds).
+// A feed is written only when titles are sent to it (sendToFrequency) or it's published by hand (POST /api/frequency/feeds/:channel).
+// Media links are signed Wasabi links valid for 7 days, long enough for Frequency (it polls every 15 minutes) to download them.
 
 const FEEDS_BUCKET = process.env.FEEDS_S3_BUCKET || "swervetitles";
 const FEEDS_PREFIX = "metaFiles/Frequency/";
@@ -248,14 +249,6 @@ async function upload(channel: Channel): Promise<PublishResult> {
     console.error("Feed upload failed", channel.name, (e as { name?: string }).name);
     return { ...base, items, problems, published: false, error: `Uploading to S3 failed (${(e as { name?: string }).name ?? "error"}).` };
   }
-}
-
-export async function publishAllFeeds(): Promise<PublishResult[]> {
-  const r = await db().from("channels").select(CHANNEL_COLS).eq("feed_enabled", true).order("name");
-  if (r.error) dbError(r.error);
-  const out: PublishResult[] = [];
-  for (const c of r.data as Channel[]) out.push(await publishFeed(c));
-  return out;
 }
 
 // Adds titles to their licensor's primary channel feed, marks them "In MRSS feed" for Frequency, and republishes the feed.
