@@ -270,9 +270,11 @@ export async function sendToFrequency(titleIds: string[], by: string, source: Up
   const ins = await db().from("frequency_feed_items").upsert(rows, { onConflict: "title_id", ignoreDuplicates: true });
   if (ins.error) dbError(ins.error);
 
-  // Only titles Frequency doesn't have yet move to "In MRSS feed".
-  const { platform, status } = resolvePlatformStatus(await listPlatforms(), "frequency", "in_frequency");
-  const inFreq = await db().from("title_platforms").select("title_id").in("title_id", ids).eq("platform_id", platform.id).eq("status_id", status!.id);
+  // Only titles without a Frequency program yet move to "In MRSS feed" (Program created / validated are kept).
+  const platforms = await listPlatforms();
+  const { platform } = resolvePlatformStatus(platforms, "frequency", "in_feed");
+  const later = ["program_created", "program_validated"].map((code) => resolvePlatformStatus(platforms, "frequency", code).status!.id);
+  const inFreq = await db().from("title_platforms").select("title_id").in("title_id", ids).eq("platform_id", platform.id).in("status_id", later);
   if (inFreq.error) dbError(inFreq.error);
   const already = new Set(inFreq.data.map((x) => x.title_id));
   const toMark = ids.filter((id) => !already.has(id));

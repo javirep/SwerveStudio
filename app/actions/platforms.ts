@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ApiError } from "@/lib/api";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 import { sendToFrequency } from "@/lib/frequency-feeds";
-import { setPlatformStatus, type StatusDetails, type UpdateSource } from "@/lib/platforms";
+import { getTitlePlatforms, setPlatformStatus, type StatusDetails, type UpdateSource } from "@/lib/platforms";
 
 export type StatusState = { ok?: string; error?: string; fieldErrors?: Record<string, string> };
 
@@ -53,5 +53,18 @@ export async function sendTitleToFrequency(titleId: string): Promise<StatusState
     revalidatePath(`/titles-tracker/titles/${titleId}`);
     if (r.problems.some((p) => p.title_id === titleId.toLowerCase())) return `Added, but it can't be listed yet: ${r.problems.find((p) => p.title_id === titleId.toLowerCase())!.error}`;
     return r.published ? "Sent. Frequency picks it up on its next check of the feed." : `Added to the feed, but it wasn't uploaded: ${r.error}`;
+  });
+}
+
+// An operator checked the title's Frequency program: Program created → Program validated.
+export async function validateFrequencyProgram(titleId: string): Promise<StatusState> {
+  return run(async (by) => {
+    const { platforms } = await getTitlePlatforms(titleId);
+    const current = platforms.find((p) => p.platform.slug === "frequency")?.status?.code;
+    if (current !== "program_created")
+      throw new ApiError(409, current === "program_validated" ? "This program is already validated." : "Only a created program can be validated.");
+    await setPlatformStatus({ titleIds: [titleId], platform: "frequency", status: "program_validated", by, source: "app" });
+    revalidatePath(`/titles-tracker/titles/${titleId}`);
+    return "Program validated.";
   });
 }

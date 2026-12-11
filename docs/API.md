@@ -196,7 +196,11 @@ Each licensor has a **primary channel** (`licensors.primary_channel_id` → `cha
 Swerve Studio (`channels.feed_enabled`; today The Don Lemon Channel, `don-lemon-channel.xml`, and The Bulwark, `the-bulwark.xml`) has an MRSS file in
 S3 `swervetitles/metaFiles/Frequency/`, served at `https://d16xme4va98i57.cloudfront.net/metaFiles/Frequency/<file>`.
 It lists every title sent to the channel; Frequency polls it and ingests new items (`guid` = Title GUID).
-Sent titles get Frequency status **In MRSS feed** (unless already In Frequency). A feed is only written when titles are
+Frequency statuses, in order: **Not in Frequency** → **In MRSS feed** (set when a title is sent to its channel's feed) →
+**Program created** (set by the ingest when the Frequency program exists: `PATCH /api/platform-status` with
+`{"platform": "frequency", "status": "program_created", "platform_ref": "<program id>", "title_ids": ["<Title GUID>"]}`) →
+**Program validated** (set by an operator with **Validate program** on the title page, or in bulk on the VOD page).
+Sending a title again never moves it back from Program created / validated. A feed is only written when titles are
 sent to it (or published by hand with `POST /api/frequency/feeds/:channel`); there is no scheduled republish. Media links
 are signed Wasabi links valid 7 days, enough for Frequency, which polls the feed every 15 minutes.
 Meidas Touch Network and Swerve Sports Talk feeds are still written by Trey's job, so they're not enabled here.
