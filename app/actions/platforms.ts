@@ -65,6 +65,7 @@ export async function validateFrequencyProgram(titleId: string): Promise<StatusS
       throw new ApiError(409, current === "program_validated" ? "This program is already validated." : "Only a created program can be validated.");
     await setPlatformStatus({ titleIds: [titleId], platform: "frequency", status: "program_validated", by, source: "app" });
     revalidatePath(`/titles-tracker/titles/${titleId}`);
+    revalidatePath("/titles-tracker", "layout"); // the QC programs list and its count
     return "Program validated.";
   });
 }
