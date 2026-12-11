@@ -193,7 +193,7 @@ curl -X POST https://swervestudio.vercel.app/api/vod/generate \
 ## Frequency MRSS feeds
 
 Each licensor has a **primary channel** (`licensors.primary_channel_id` → `channels`). A channel whose feed is run by
-Swerve Studio (`channels.feed_enabled`; today The Don Lemon Channel, `don-lemon-channel.xml`, and The Bulwark, `bulwark.xml`) has an MRSS file in
+Swerve Studio (`channels.feed_enabled`; today The Don Lemon Channel, `don-lemon-channel.xml`, and The Bulwark, `the-bulwark.xml`) has an MRSS file in
 S3 `swervetitles/metaFiles/Frequency/`, served at `https://d16xme4va98i57.cloudfront.net/metaFiles/Frequency/<file>`.
 It lists every title sent to the channel; Frequency polls it and ingests new items (`guid` = Title GUID).
 Sent titles get Frequency status **In MRSS feed** (unless already In Frequency). A feed is only written when titles are
