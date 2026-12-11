@@ -208,7 +208,9 @@ Meidas Touch Network and Swerve Sports Talk feeds are still written by Trey's jo
 | GET | `/api/frequency/feeds/:channel` | the feed XML as it would be published now; nothing is uploaded (viewer) |
 | POST | `/api/frequency/feeds/:channel` | builds and uploads the feed |
 
-The publish result: `{ channel, feed_url, items, problems: [{ title_id, title, error }], published, error? }`.
+`:channel` is the channel's `id` from `GET /api/frequency/feeds`.
+
+The publish result: `{ channel (the channel id), name, feed_url, items, problems: [{ title_id, title, error }], published, error? }`.
 Titles missing their video or thumbnail in Wasabi, a rating, or a synopsis are left out of the feed and listed in `problems`.
 
 ## Errors

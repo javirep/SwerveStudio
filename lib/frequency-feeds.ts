@@ -20,10 +20,10 @@ const PUBLIC_BASE = (process.env.FEEDS_PUBLIC_BASE || "https://d16xme4va98i57.cl
 const CATEGORY_SCHEME = "http://www.frequency.com/icd/category_scheme";
 
 export type Channel = {
-  id: string; slug: string; name: string; frequency_channel_id: number;
+  id: string; name: string; frequency_channel_id: number;
   feed_file: string | null; feed_enabled: boolean; feed_category: string | null;
 };
-const CHANNEL_COLS = "id, slug, name, frequency_channel_id, feed_file, feed_enabled, feed_category";
+const CHANNEL_COLS = "id, name, frequency_channel_id, feed_file, feed_enabled, feed_category";
 
 export const feedUrl = (c: Pick<Channel, "feed_file">) => (c.feed_file ? `${PUBLIC_BASE}/${FEEDS_PREFIX}${c.feed_file}` : null);
 export const feedsConfigured = () => !!(process.env.FEEDS_AWS_ACCESS_KEY_ID && process.env.FEEDS_AWS_SECRET_ACCESS_KEY);
@@ -47,8 +47,8 @@ export async function listChannels(): Promise<(Channel & { items: number; feed_u
   return (c.data as Channel[]).map((x) => ({ ...x, items: items.data.filter((i) => i.channel_id === x.id).length, feed_url: feedUrl(x) }));
 }
 
-export async function getChannel(slug: string): Promise<Channel | null> {
-  const r = await db().from("channels").select(CHANNEL_COLS).eq("slug", slug).maybeSingle();
+export async function getChannel(id: string): Promise<Channel | null> {
+  const r = await db().from("channels").select(CHANNEL_COLS).eq("id", id).maybeSingle();
   if (r.error) dbError(r.error);
   return r.data as Channel | null;
 }
@@ -218,7 +218,7 @@ export async function buildFeed(channel: Channel): Promise<{ xml: string; items:
 }
 
 export type PublishResult = {
-  channel: string; feed_url: string | null; items: number; problems: FeedProblem[]; published: boolean; error?: string;
+  channel: string; name: string; feed_url: string | null; items: number; problems: FeedProblem[]; published: boolean; error?: string;
 };
 
 // Builds the channel's feed and writes it to S3. Never throws for S3 trouble: the result says what happened,
@@ -234,7 +234,7 @@ export async function publishFeed(channel: Channel): Promise<PublishResult> {
 }
 
 async function upload(channel: Channel): Promise<PublishResult> {
-  const base = { channel: channel.slug, feed_url: feedUrl(channel) };
+  const base = { channel: channel.id, name: channel.name, feed_url: feedUrl(channel) };
   if (!channel.feed_enabled || !channel.feed_file) return { ...base, items: 0, problems: [], published: false, error: "This channel's feed isn't run by Swerve Studio." };
   const { xml, items, problems } = await buildFeed(channel);
   if (!feedsConfigured()) return { ...base, items, problems, published: false, error: "The feeds' S3 key isn't set (FEEDS_AWS_ACCESS_KEY_ID, FEEDS_AWS_SECRET_ACCESS_KEY), so the feed wasn't uploaded." };
@@ -245,7 +245,7 @@ async function upload(channel: Channel): Promise<PublishResult> {
     }));
     return { ...base, items, problems, published: true };
   } catch (e) {
-    console.error("Feed upload failed", channel.slug, (e as { name?: string }).name);
+    console.error("Feed upload failed", channel.name, (e as { name?: string }).name);
     return { ...base, items, problems, published: false, error: `Uploading to S3 failed (${(e as { name?: string }).name ?? "error"}).` };
   }
 }
