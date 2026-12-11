@@ -10,20 +10,21 @@
 //
 // Usage:
 //   set -a && . ./.env && node scripts/import-platform-status.mjs [--dry-run] [--from-file Titles.json|Titles.csv]
-// Needs SUPABASE_DB_URL, and (unless --from-file) MASTER_TRACKER_ID + GOOGLE_SHEETS_API_KEY.
+// Needs SUPABASE_DB_URL, and (unless --from-file) GOOGLE_SHEETS_API_KEY. The sheet id is in scripts/master-tracker.mjs.
 // --from-file: the Sheets API JSON ({"values": [...]}) or a CSV export of the Titles tab.
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MASTER_TRACKER_ID } from "./master-tracker.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const file = args[args.indexOf("--from-file") + 1] && args.includes("--from-file") ? args[args.indexOf("--from-file") + 1] : null;
-const { SUPABASE_DB_URL, MASTER_TRACKER_ID, GOOGLE_SHEETS_API_KEY } = process.env;
-if (!SUPABASE_DB_URL || (!file && (!MASTER_TRACKER_ID || !GOOGLE_SHEETS_API_KEY))) {
-  console.error("Needs SUPABASE_DB_URL and MASTER_TRACKER_ID + GOOGLE_SHEETS_API_KEY (or --from-file). See the header of this file.");
+const { SUPABASE_DB_URL, GOOGLE_SHEETS_API_KEY } = process.env;
+if (!SUPABASE_DB_URL || (!file && !GOOGLE_SHEETS_API_KEY)) {
+  console.error("Needs SUPABASE_DB_URL and GOOGLE_SHEETS_API_KEY (or --from-file). See the header of this file.");
   process.exit(1);
 }
 

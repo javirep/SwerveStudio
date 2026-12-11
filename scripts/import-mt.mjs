@@ -7,12 +7,13 @@
 //   npm run import:mt -- <licensors|series|titles|renamed> [--limit N] [--dry-run] [--from-file values.json]
 //   (renamed reads two tabs; offline use --from-file <Renamed Titles.json> --titles-file <Titles.json>)
 // Import order matters: licensors -> series -> titles (series link to licensors by name).
-// Needs in .env: SUPABASE_DB_URL, and (unless --from-file) MASTER_TRACKER_ID, GOOGLE_SHEETS_API_KEY
+// Needs in .env: SUPABASE_DB_URL, and (unless --from-file) GOOGLE_SHEETS_API_KEY. The sheet id is in scripts/master-tracker.mjs.
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MASTER_TRACKER_ID } from "./master-tracker.mjs";
 
 // ── Tab configs: sheet header -> [db column, type] ─────────────────────────
 const TABLES = {
@@ -140,8 +141,8 @@ const LIMIT = flag("--limit") ? Number(flag("--limit")) : Infinity;
 const DRY_RUN = args.includes("--dry-run");
 const FROM_FILE = flag("--from-file");
 
-const { MASTER_TRACKER_ID, GOOGLE_SHEETS_API_KEY, SUPABASE_DB_URL } = process.env;
-const needed = { ...(DRY_RUN ? {} : { SUPABASE_DB_URL }), ...(FROM_FILE ? {} : { MASTER_TRACKER_ID, GOOGLE_SHEETS_API_KEY }) };
+const { GOOGLE_SHEETS_API_KEY, SUPABASE_DB_URL } = process.env;
+const needed = { ...(DRY_RUN ? {} : { SUPABASE_DB_URL }), ...(FROM_FILE ? {} : { GOOGLE_SHEETS_API_KEY }) };
 for (const [k, v] of Object.entries(needed)) if (!v) { console.error(`Missing ${k} in .env`); process.exit(1); }
 
 // ── Helpers ────────────────────────────────────────────────────────────────

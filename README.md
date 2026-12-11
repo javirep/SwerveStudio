@@ -44,7 +44,7 @@ npm run import:mt -- licensors   # then series, then titles, then renamed
 npm run import:mt -- titles --limit 5 --dry-run   # preview the SQL
 ```
 
-Needs `MASTER_TRACKER_ID` and `GOOGLE_SHEETS_API_KEY` in `.env`. Columns are matched by
+Needs `GOOGLE_SHEETS_API_KEY` in `.env` (the sheet id is in `scripts/master-tracker.mjs`). Columns are matched by
 header name and rows are upserted, so re-running is safe.
 
 ## Keep-alive
