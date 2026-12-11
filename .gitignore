@@ -24,6 +24,3 @@ reports/
 .DS_Store
 *.pem
 npm-debug.log*
-
-# one-time import scripts (Master Tracker, deals, platform status): kept on this machine only, never published
-local-scripts/

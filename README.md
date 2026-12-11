@@ -39,7 +39,7 @@ those parts inside `<Suspense>`, and queries in `lib/queries.ts` always run per 
 
 ## Importing from the Master Tracker
 
-The one-time import scripts are kept locally (in `local-scripts/`, not in git).
+The one-time Master Tracker → database copy is not part of this project; it lives in a separate local-only folder.
 
 ## Keep-alive
 
