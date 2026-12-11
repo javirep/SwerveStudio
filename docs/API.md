@@ -129,6 +129,7 @@ Where each title is on each VOD platform (Roku, Sling, Fubo, Pluto, Tubi, Xumo, 
 | `status` | required: status code or label (e.g. `avails_sent` or `"Avails Sent"`), or `null` to stop tracking |
 | `title_ids` | required: Title GUIDs (up to 5,000) |
 | `platform_ref` | optional: the platform's own id for the title |
+| `platform_url` | optional: an https:// link to the title on the platform (Frequency: its program page) |
 | `live_on`, `removed_on` | optional: YYYY-MM-DD |
 | `notes` | optional, up to 1,000 characters |
 
@@ -198,8 +199,8 @@ S3 `swervetitles/metaFiles/Frequency/`, served at `https://d16xme4va98i57.cloudf
 It lists every title sent to the channel; Frequency polls it and ingests new items (`guid` = Title GUID).
 Frequency statuses, in order: **Not in Frequency** → **In MRSS feed** (set when a title is sent to its channel's feed) →
 **Program created** (set by the ingest when the Frequency program exists: `PATCH /api/platform-status` with
-`{"platform": "frequency", "status": "program_created", "platform_ref": "<program id>", "title_ids": ["<Title GUID>"]}`) →
-**Program validated** (set by an operator with **Validate program** on the title page, or in bulk on the VOD page).
+`{"platform": "frequency", "status": "program_created", "platform_ref": "<program id>", "platform_url": "https://studio.frequency.com/manage/6835718968521935611/videos/<video id>/linear/<program id>", "title_ids": ["<Title GUID>"]}`) →
+**Program validated** (set by an operator on **Titles Tracker → QC programs**, where new ad breaks can be entered and are saved to the title, or with Validate program on the title page).
 Sending a title again never moves it back from Program created / validated. A feed is only written when titles are
 sent to it (or published by hand with `POST /api/frequency/feeds/:channel`); there is no scheduled republish. Media links
 are signed Wasabi links valid 7 days, enough for Frequency, which polls the feed every 15 minutes.

@@ -80,7 +80,9 @@ function ProgramLine({ row, titleId, editable }: { row: TitlePlatform | undefine
   const code = row?.status?.code;
   if (code !== "program_created" && code !== "program_validated") return null;
   const when = row!.updated_at ? row!.updated_at.slice(0, 16).replace("T", " ") + " UTC" : "";
-  const program = row!.platform_ref ? ` (program ${row!.platform_ref})` : "";
+  const program = row!.platform_url ? (
+    <> (<a href={row!.platform_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{row!.platform_ref ? `program ${row!.platform_ref}` : "open in Frequency"} ↗</a>)</>
+  ) : row!.platform_ref ? ` (program ${row!.platform_ref})` : "";
   return (
     <div className="mb-3 rounded-md bg-background px-3 py-2 text-sm">
       {code === "program_created" ? (
