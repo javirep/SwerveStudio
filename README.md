@@ -39,13 +39,7 @@ those parts inside `<Suspense>`, and queries in `lib/queries.ts` always run per 
 
 ## Importing from the Master Tracker
 
-```bash
-npm run import:mt -- licensors   # then series, then titles, then renamed
-npm run import:mt -- titles --limit 5 --dry-run   # preview the SQL
-```
-
-Needs `GOOGLE_SHEETS_API_KEY` in `.env` (the sheet id is in `scripts/master-tracker.mjs`). Columns are matched by
-header name and rows are upserted, so re-running is safe.
+The one-time import scripts are kept locally (in `local-scripts/`, not in git).
 
 ## Keep-alive
 

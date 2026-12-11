@@ -142,7 +142,7 @@ curl -X PATCH https://swervestudio.vercel.app/api/platform-status \
 
 `GET /api/vod/titles` also filters by platform status: `?platform=roku&status=avails_sent`, or `status=untracked` for titles with no status there.
 
-**Importing from the Master Tracker.** `npm run import:platform-status` (add `-- --dry-run` to preview) reads the Titles tab's platform columns. The sheet is only read.
+**Imported from the Master Tracker.** Statuses were first imported from the Titles tab's platform columns by a one-time local script (the sheet is only read).
 - Values are matched to statuses by label. Unknown values are added as new statuses.
 - Re-running it updates only statuses that came from earlier imports; changes made in the app or API are kept.
 - A status removed in the app comes back if the sheet still has a value for it.
