@@ -1,6 +1,6 @@
 # Swerve Studio API
 
-Create, update and delete licensors, series and titles, and generate VOD avails / MDU files. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
+Create, update and delete licensors, series and titles, generate VOD avails / MDU files, and read or edit the channels' programming protocols. All endpoints take and return JSON. The app's Ingest page (`/titles-tracker/ingest`, tabs Title / Series / Licensor) uses the same rules.
 
 ## Authentication
 
@@ -218,6 +218,51 @@ Meidas Touch Network and Swerve Sports Talk feeds are still written by Trey's jo
 
 The publish result: `{ channel (the channel id), name, feed_url, items, problems: [{ title_id, title, error }], published, error? }`.
 Titles missing their video or thumbnail in Wasabi, a rating, or a synopsis are left out of the feed and listed in `problems`.
+
+## Programming protocols
+
+The rules Claude follows when it builds a channel's Frequency schedule: fixed blocks, series targets and hard rules.
+Edited on **Schedule → Edit Programming Protocol** (`/schedule/<channel>/protocol`). `:channel` is the Schedule name
+(`don-lemon`, `bulwark`, …) or the Frequency channel id (`1741`). Reading needs any signed-in user or the API key;
+changes need the editor role or the API key.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/schedule/protocols` | lists the channels that have a protocol |
+| GET | `/api/schedule/protocols/:channel` | **the whole protocol**: download it before every schedule run |
+| POST | `/api/schedule/protocols/:channel` | starts an empty protocol for a channel that has none |
+| PATCH | `/api/schedule/protocols/:channel` | settings: `active`, `fallback`, `spacing`, `prime_note`, `default_tolerance_min`, `max_change_pct`, `recompute_hours`, `ext_shelf_weekdays`, `hard_rules`, `upkeep_steps`, `how_it_works` (lists: arrays, or one item per line), `links` ([{label, url}]) |
+| POST | `/api/schedule/protocols/:channel/series` | adds a series (`key`, `name` required) |
+| PATCH | `/api/schedule/protocols/:channel/series/:series` | changes a series (`:series` = its key, e.g. `hot-topics`) |
+| DELETE | `/api/schedule/protocols/:channel/series/:series` | removes a series; refused while a fixed block uses it |
+| POST | `/api/schedule/protocols/:channel/blocks` | adds a fixed block |
+| PATCH / DELETE | `/api/schedule/protocols/:channel/blocks/:id` | changes / removes a fixed block |
+
+**The download** (`GET /api/schedule/protocols/:channel`) returns `{ data }` with:
+
+- `settings`, `hard_rules`, `how_it_works`, `upkeep_steps`, and `updated_at` (when anything in the protocol last changed);
+- `series`: each series by `key` with `target`, active `boost`, `effective_target`, `fixed_airings`, `flexible_airings`,
+  `shelf_days`, `ext_shelf_days` (on `settings.ext_shelf_weekdays`), `curve` (% by day of age, day 1 = release day),
+  `dayparts`, `live_program` and `placeholder` (`program_id`, `length_min`, `now_inside`), and the weekly `review`;
+- `fixed_blocks`: `name`, `days` (`mon` … `sun`), `start` / `end` (HH:MM ET; `crosses_midnight`), `start_tolerance_min`,
+  `length_min` (`length_exact` false when it includes Regular Episodes or a program with no length on file) and
+  `programs` in play order: `type` (`live`, `placeholder`, `episode`), `series`, `program_id` (null for `episode`:
+  air the newest episode), `planned_start`, `length_min`, and `problem` when the program can't be placed without guessing;
+- `fixed_blocks_by_day`: each weekday's blocks in order; everything else is flexible time.
+
+**Series fields** (PATCH sends only what changes; empty clears): `name`, `key`, `target`, `shelf_days` (blank = no
+limit), `ext_shelf_days`, `curve` (one value per day up to the extended shelf life; changing `shelf_days` alone resizes
+it), `dayparts`, `avg_length_min`, `episodes_per_week`, `note`, `boost_amount` + `boost_until` (YYYY-MM-DD) + `boost_note`,
+`live_program_id`, `live_length_min`, `placeholder_program_id`, `placeholder_length_min`, `placeholder_video_id`,
+`publishes`, `series_id` (Titles Tracker series). Written by the scheduled tasks:
+
+- 30-minute task, after swapping an episode into a placeholder: `{ "now_inside": "S2E23 · Episode title" }` (the time is stamped);
+- weekly review: `review_week`, `last_week_actual`, `last_week_target`, `rel_perf` (0.12 = +12%), `suggested_target`, `suggestion_why`.
+
+**Fixed block fields**: `name` (blank: made from the programs), `start` (`"21:00"`, ET) or `start_min`,
+`start_tolerance_min` (0–60, default the protocol's), `days` (`[1, 2, 3]` with 1 = Monday, or `["mon", "tue"]`),
+`programs` (`[{ "type": "placeholder", "series": "hot-topics" }, ...]`, replaces the whole list). A block that would
+overlap another one on any day is refused (409).
 
 ## Errors
 
