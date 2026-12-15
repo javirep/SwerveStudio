@@ -264,6 +264,16 @@ it), `dayparts`, `avg_length_min`, `episodes_per_week`, `note`, `boost_amount` +
 `programs` (`[{ "type": "placeholder", "series": "hot-topics" }, ...]`, replaces the whole list). A block that would
 overlap another one on any day is refused (409).
 
+## AI skills
+
+Instructions (SKILL.md files) that teach an AI how to do Swerve work, shown on **AI skills** (`/ai-skills`). Each is
+`ai-skills/<slug>/SKILL.md` in this repo (front matter: `name`, `description`). Reading needs any signed-in user or the API key.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/ai-skills` | lists the skills: `slug`, `name`, `description`, `url` |
+| GET | `/api/ai-skills/:slug` | the skill's SKILL.md as Markdown (`?download=1` saves it as a file) |
+
 ## Errors
 
 `{ "error": "...", "details": ... }` with:
