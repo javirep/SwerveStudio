@@ -142,12 +142,16 @@ function RecentEpisodes({ recent, airings, onHover, filtered }: {
                   // The video in Frequency Studio when its program exists (as on QC programs), else the tracker title.
                   href={t.frequencyUrl ?? `/titles-tracker/titles/${t.id}`}
                   {...(t.frequencyUrl ? { target: "_blank", rel: "noreferrer", title: "Open in Frequency Studio" } : {})}
+                  // Text can be selected (e.g. to copy a title): the link isn't draggable, and a click that ends a
+                  // selection doesn't open it.
+                  draggable={false}
+                  onClick={(e) => { if (window.getSelection()?.toString()) e.preventDefault(); }}
                   onMouseEnter={() => onHover(t.id)}
                   onFocus={() => onHover(t.id)}
                   onBlur={() => onHover(null)}
-                  className="block px-3 py-2 hover:bg-subtle/60 focus:bg-subtle/60 focus:outline-none"
+                  className="block select-text px-3 py-2 hover:bg-subtle/60 focus:bg-subtle/60 focus:outline-none"
                 >
-                  <span className="line-clamp-2 text-xs font-medium">{t.title}</span>
+                  <span className="line-clamp-2 cursor-text text-xs font-medium">{t.title}</span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
                     <span className="truncate">{[t.series ?? t.licensor, se].filter(Boolean).join(" · ")}</span>
                     <span className="ml-auto shrink-0 tabular-nums">{t.releaseDate?.slice(5).replace("-", "/")}</span>
