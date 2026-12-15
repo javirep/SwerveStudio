@@ -10,6 +10,7 @@ import type { AgeClass, Airing } from "@/lib/schedule-time";
 export type RecentTitle = {
   id: string; title: string; series: string | null; season: number | null; episode: number | null;
   releaseDate: string | null; licensor: string | null;
+  frequencyUrl: string | null;
 };
 
 // The show filter lives in the URL (?show=...) so it survives week changes and reloads. It's applied here in the
@@ -138,7 +139,9 @@ function RecentEpisodes({ recent, airings, onHover, filtered }: {
             return (
               <li key={t.id}>
                 <Link
-                  href={`/titles-tracker/titles/${t.id}`}
+                  // The video in Frequency Studio when its program exists (as on QC programs), else the tracker title.
+                  href={t.frequencyUrl ?? `/titles-tracker/titles/${t.id}`}
+                  {...(t.frequencyUrl ? { target: "_blank", rel: "noreferrer", title: "Open in Frequency Studio" } : {})}
                   onMouseEnter={() => onHover(t.id)}
                   onFocus={() => onHover(t.id)}
                   onBlur={() => onHover(null)}
