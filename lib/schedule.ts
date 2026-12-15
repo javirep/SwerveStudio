@@ -228,7 +228,7 @@ async function trackerInfo(items: EpgItem[]) {
 export type RecentTitle = {
   id: string; title: string; series: string | null; season: number | null; episode: number | null;
   releaseDate: string | null; licensor: string | null;
-  frequencyUrl: string | null; // the video in Frequency Studio, once its program exists (same link as QC programs)
+  frequencyUrl: string | null; // the video's details page in Frequency Studio, once its program exists
 };
 
 // The newest titles of the series in the channel's programming protocol (protocol series linked to a tracker
@@ -264,7 +264,8 @@ export async function recentChannelTitles(slug: ChannelSlug, airings: Airing[], 
     const r = await db().from("title_platforms").select("title_id, platform_url, platform:platforms!inner(slug)")
       .eq("platform.slug", "frequency").in("title_id", rows.map((x) => x.id)).not("platform_url", "is", null);
     if (r.error) throw new Error(r.error.message);
-    for (const x of r.data ?? []) urls.set(x.title_id as string, x.platform_url as string);
+    // The stored link opens the video's linear program; drop that part to land on the video's details page.
+    for (const x of r.data ?? []) urls.set(x.title_id as string, (x.platform_url as string).replace(/\/linear\/.*$/, ""));
   }
   return rows.map((r) => ({
     id: r.id, title: r.title, series: r.series_id ? names.get(r.series_id) ?? null : null,
