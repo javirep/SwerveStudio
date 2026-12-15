@@ -3,18 +3,16 @@
 import { Fragment, useState, useTransition } from "react";
 import { addSeriesAction, deleteSeriesAction, reorderSeriesAction, saveSeriesAction } from "@/app/actions/protocols";
 import {
-  DAYPART_NAMES, DAYPARTS, perEpisode, weekSummary, type Daypart, type Protocol, type ProtocolSeries, type SeriesStats,
+  DAYPART_NAMES, DAYPARTS, extShelf, perEpisode, weekSummary, type Daypart, type Protocol, type ProtocolSeries, type SeriesStats,
 } from "@/lib/protocol-shared";
 import { Label, NumberCell, Result, SectionHead, btnCls, ghostCls, inputCls, linkCls, moveItem, tdCls, thCls, useDragReorder, useSave } from "./common";
-
-const WD: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string; protocol: Protocol; canEdit: boolean; today: string }) {
   const [open, setOpen] = useState<{ id: string; panel: "rules" | "boost" } | null>(null);
   const [adding, setAdding] = useState(false);
   const { pending, state, save } = useSave();
   const sum = weekSummary(protocol, today);
-  const extDays = protocol.ext_shelf_weekdays.map((d) => WD[d]).join("/") || "none";
+  const defExt = protocol.default_ext_shelf_days;
   const fmt1 = (n: number) => (Math.round(n * 10) / 10).toString();
 
   const commit = (s: ProtocolSeries, values: Record<string, unknown>) => save(() => saveSeriesAction(slug, s.id, values));
@@ -49,7 +47,6 @@ export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string
           <ol className="mt-2 grid max-w-4xl list-decimal gap-1 pl-5 text-muted">
             {protocol.how_it_works.map((t, i) => <li key={i}>{t}</li>)}
             {protocol.spacing && <li>Spacing on this channel: {protocol.spacing}</li>}
-            {protocol.prime_note && <li>{protocol.prime_note}</li>}
           </ol>
         </details>
       )}
@@ -74,7 +71,7 @@ export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string
               <th className={`${thCls} text-right`} title="Airings in the fixed blocks above">Fixed</th>
               <th className={`${thCls} text-right`} title="Airings per Mon–Sun week, fixed blocks included">Target</th>
               <th className={`${thCls} text-right`} title="Days an episode may air, release day included. Blank = no limit (library).">Shelf life</th>
-              <th className={`${thCls} text-right`} title={`Longer shelf life that applies only to airings on ${extDays}. Blank = none.`}>Ext. shelf</th>
+              <th className={`${thCls} text-right`} title={`How old a title may be when content is thin (usually weekends and Mondays), before the fallback. Blank = default${defExt ? ` (${defExt} days)` : " (none)"}.`}>Ext. shelf</th>
               <th className={`${thCls} text-right`} title="Airings placed in flexible time: target minus fixed">Flexible</th>
               <th className={`${thCls} text-right`}>Hours</th>
               <th className={thCls}>Each new episode</th>
@@ -88,7 +85,7 @@ export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string
             {!rows.length && <tr><td colSpan={12} className={`${tdCls} text-muted`}>No series yet.</td></tr>}
             {rows.map((r, i) => {
               const s = r.series;
-              const per = perEpisode(r);
+              const per = perEpisode(r, defExt);
               return (
                 <Fragment key={s.id}>
                   <tr {...(canEdit ? dnd.row(i) : {})}>
@@ -118,9 +115,9 @@ export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string
                     </td>
                     <td className={`${tdCls} text-right`}>
                       {s.shelf_days == null ? "—" : canEdit
-                        ? <NumberCell label={`Extended shelf life in days for ${s.name}`} value={s.ext_shelf_days} min={s.shelf_days + 1} max={60} placeholder="none" onCommit={(v) => commit(s, { ext_shelf_days: v })} />
-                        : s.ext_shelf_days ?? "—"}
-                      {s.shelf_days != null && <div className="text-[11px] text-muted">{s.ext_shelf_days ? extDays : "none"}</div>}
+                        ? <NumberCell label={`Extended shelf life in days for ${s.name}`} value={s.ext_shelf_days} min={s.shelf_days + 1} max={60} placeholder={defExt && defExt > s.shelf_days ? String(defExt) : "none"} onCommit={(v) => commit(s, { ext_shelf_days: v })} />
+                        : extShelf(s, defExt) ?? "—"}
+                      {s.shelf_days != null && <div className="text-[11px] text-muted">{s.ext_shelf_days ? "days" : extShelf(s, defExt) ? "default" : "none"}</div>}
                     </td>
                     <td className={`${tdCls} text-right tabular-nums`}>{r.flexible}</td>
                     <td className={`${tdCls} text-right tabular-nums`}>{fmt1(r.flexibleHours)}</td>
@@ -226,7 +223,6 @@ function RulesForm({ slug, protocol, r, canEdit, onDone }: { slug: string; proto
     if (!Object.keys(values).length) return onDone();
     save(() => saveSeriesAction(slug, s.id, values), onDone);
   }
-  const ext = protocol.ext_shelf_weekdays.map((x) => WD[x]).join(", ");
 
   return (
     <div className="grid gap-3">
@@ -249,7 +245,7 @@ function RulesForm({ slug, protocol, r, canEdit, onDone }: { slug: string; proto
       </div>
       <p className="max-w-4xl text-xs text-muted">
         Day 1 is the release day. The curve splits each episode&apos;s flexible airings across its shelf life (one value per day, up to the extended shelf life);
-        fixed blocks are on top of it. Extended shelf life applies to airings on {ext || "no days"}; other days stop at the normal shelf life.
+        fixed blocks are on top of it. Extended shelf life: when there isn&apos;t enough content within the shelf life (usually weekends and Mondays), titles may be scheduled up to that many days old, before the fallback. Blank = the protocol default ({protocol.default_shelf_days} days shelf life, {protocol.default_ext_shelf_days ?? "no"} days extended).
         Changing the shelf life in the table resizes the curve for you. The live and placeholder program ids and lengths are what the fixed blocks air.
       </p>
       {s.review_week && <p className="text-xs text-muted">Weekly review {s.review_week}{s.suggestion_why ? `: ${s.suggestion_why}` : ""}</p>}

@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError, dbError, throwIfErrors, validate, validateUpdate, type Spec } from "./api";
 import { db } from "./db";
 import {
-  BLOCK_TYPES, DAYPARTS, WEEKDAYS, blockLength, findOverlap, hhmm, programLength, programProblem, weekSummary,
+  BLOCK_TYPES, DAYPARTS, WEEKDAYS, blockLength, extShelf, findOverlap, hhmm, programLength, programProblem, weekSummary,
   type BlockProgram, type FixedBlock, type Protocol, type ProtocolChannel, type ProtocolSeries,
 } from "./protocol-shared";
 import { CHANNELS, etDate } from "./schedule-time";
@@ -11,7 +11,7 @@ import { CHANNELS, etDate } from "./schedule-time";
 // Used by the editor page (app/actions/protocols.ts) and the API (/api/schedule/protocols).
 
 const PROTOCOL_COLS =
-  "id, channel_id, active, fallback, spacing, prime_note, default_tolerance_min, max_change_pct, recompute_hours, ext_shelf_weekdays, dayparts, how_it_works, hard_rules, upkeep_steps, links, created_at, updated_at, updated_by";
+  "id, channel_id, active, fallback, spacing, operator_email, default_tolerance_min, max_change_pct, recompute_hours, default_shelf_days, default_ext_shelf_days, dayparts, how_it_works, hard_rules, upkeep_steps, links, created_at, updated_at, updated_by";
 
 const slugOf = (frequencyId: number) => Object.values(CHANNELS).find((c) => c.frequencyId === frequencyId)?.slug ?? null;
 
@@ -75,11 +75,12 @@ const SETTINGS: Spec = {
   active: { type: "bool" },
   fallback: { type: "text", max: 500 },
   spacing: { type: "text", max: 1000 },
-  prime_note: { type: "text", max: 500 },
+  operator_email: { type: "text", max: 200, pattern: [/^[^@\s]+@[^@\s]+\.[^@\s]+$/, "an email address"] },
   default_tolerance_min: { type: "int", min: 0 },
   max_change_pct: { type: "int", min: 0 },
   recompute_hours: { type: "int", min: 1 },
-  ext_shelf_weekdays: { type: "textList", pattern: [/^(mon|tue|wed|thu|fri|sat|sun)$/, "a weekday code (mon … sun)"], clearAs: "emptyList" },
+  default_shelf_days: { type: "int", min: 1 },
+  default_ext_shelf_days: { type: "int", min: 1 },
 };
 const LISTS = ["how_it_works", "hard_rules", "upkeep_steps"] as const;
 
@@ -98,7 +99,12 @@ export async function updateSettings(channelRef: string, body: Record<string, un
   if (values.default_tolerance_min != null && (values.default_tolerance_min as number) > 60) errors.default_tolerance_min = "At most 60 minutes.";
   if (values.max_change_pct != null && (values.max_change_pct as number) > 100) errors.max_change_pct = "At most 100.";
   if (values.recompute_hours != null && (values.recompute_hours as number) > 336) errors.recompute_hours = "At most 336 hours.";
-  if (Array.isArray(values.ext_shelf_weekdays)) values.ext_shelf_weekdays = WEEKDAYS.filter((d) => (values.ext_shelf_weekdays as string[]).includes(d));
+  for (const k of ["default_shelf_days", "default_ext_shelf_days"] as const)
+    if (values[k] != null && (values[k] as number) > 60) errors[k] = "At most 60 days.";
+  if ("default_shelf_days" in values && values.default_shelf_days == null) errors.default_shelf_days = "Required (the standard is 3).";
+  const shelf = (values.default_shelf_days ?? protocol.default_shelf_days) as number;
+  const ext = ("default_ext_shelf_days" in values ? values.default_ext_shelf_days : protocol.default_ext_shelf_days) as number | null;
+  if (ext != null && ext <= shelf) errors.default_ext_shelf_days = `Must be longer than the default shelf life (${shelf} days).`;
   if ("links" in body) {
     const l = body.links;
     if (!Array.isArray(l) || l.some((x) => !x || typeof x.label !== "string" || typeof x.url !== "string" || !/^https?:\/\//.test(x.url)))
@@ -360,9 +366,9 @@ export function protocolDocument(channel: ProtocolChannel, p: Protocol) {
     updated_at: p.updated_at, updated_by: p.updated_by, as_of: new Date().toISOString(),
     timezone: "America/New_York", week: "Monday 00:00 to Sunday 24:00 ET",
     settings: {
-      active: p.active, fallback: p.fallback, spacing: p.spacing, prime_note: p.prime_note,
+      active: p.active, fallback: p.fallback, spacing: p.spacing, operator_email: p.operator_email,
       default_tolerance_min: p.default_tolerance_min, max_change_pct: p.max_change_pct, recompute_hours: p.recompute_hours,
-      ext_shelf_weekdays: p.ext_shelf_weekdays, dayparts: p.dayparts, links: p.links,
+      default_shelf_days: p.default_shelf_days, default_ext_shelf_days: p.default_ext_shelf_days, dayparts: p.dayparts, links: p.links,
     },
     hard_rules: p.hard_rules, how_it_works: p.how_it_works, upkeep_steps: p.upkeep_steps,
     week_summary: {
@@ -376,6 +382,8 @@ export function protocolDocument(channel: ProtocolChannel, p: Protocol) {
         target: s.target, boost: s.boost_amount ? { amount: s.boost_amount, until: s.boost_until, note: s.boost_note, active: r.boost !== 0 } : null,
         effective_target: r.effective, fixed_airings: r.fixed, flexible_airings: r.flexible,
         shelf_days: s.shelf_days, ext_shelf_days: s.ext_shelf_days, curve: s.curve, dayparts: s.dayparts,
+        // What the scheduler uses: the series' own values, else the protocol defaults (null shelf = library, no limit).
+        effective_shelf_days: s.shelf_days, effective_ext_shelf_days: extShelf(s, p.default_ext_shelf_days),
         avg_length_min: s.avg_length_min, episodes_per_week: s.episodes_per_week, note: s.note,
         live_program: s.live_program_id ? { program_id: s.live_program_id, length_min: s.live_length_min } : null,
         placeholder: s.placeholder_program_id || s.now_inside ? {

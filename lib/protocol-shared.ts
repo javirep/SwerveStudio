@@ -45,8 +45,9 @@ export type FixedBlock = {
 };
 
 export type ProtocolSettings = {
-  active: boolean; fallback: string | null; spacing: string | null; prime_note: string | null;
-  default_tolerance_min: number; max_change_pct: number; recompute_hours: number; ext_shelf_weekdays: Weekday[];
+  active: boolean; fallback: string | null; spacing: string | null; operator_email: string | null;
+  default_tolerance_min: number; max_change_pct: number; recompute_hours: number;
+  default_shelf_days: number; default_ext_shelf_days: number | null; // used when a series leaves them blank
   dayparts: Record<Daypart, [number, number]>;
   how_it_works: string[]; hard_rules: string[]; upkeep_steps: string[]; links: { label: string; url: string }[];
 };
@@ -187,8 +188,15 @@ export function weekSummary(p: Pick<Protocol, "series" | "blocks">, today: strin
   };
 }
 
+// A series' extended shelf life: its own, else the protocol default (when longer than its shelf life). Null = none.
+export function extShelf(s: Pick<ProtocolSeries, "shelf_days" | "ext_shelf_days">, defaultExt: number | null) {
+  if (s.shelf_days == null) return null;
+  const e = s.ext_shelf_days ?? defaultExt;
+  return e != null && e > s.shelf_days ? e : null;
+}
+
 // "≈ 4.2 flexible airings over 3 days" for one new episode, split by the curve.
-export function perEpisode(r: SeriesStats) {
+export function perEpisode(r: SeriesStats, defaultExt: number | null = null) {
   const s = r.series;
   if (s.shelf_days == null) return { text: "Library: no freshness limit", sub: [] as string[] };
   if (!s.episodes_per_week) return { text: `Fixed blocks only · ${s.shelf_days}-day shelf`, sub: [] };
@@ -198,5 +206,6 @@ export function perEpisode(r: SeriesStats) {
   const sub: string[] = [];
   if (cover < 0.999) sub.push(`Fresh ~${(cover * 7).toFixed(1)} of 7 days → ~${(r.flexible * (1 - cover)).toFixed(1)}/wk go to the fallback`);
   sub.push(s.curve.map((x, i) => (x ? `D${i + 1} ${((each * x) / total).toFixed(1)}` : null)).filter(Boolean).join(" · ") || "no curve set");
-  return { text: `≈ ${each.toFixed(1)} flexible airings over ${s.shelf_days} days${s.ext_shelf_days ? ` (${s.ext_shelf_days} on extended days)` : ""}`, sub };
+  const ext = extShelf(s, defaultExt);
+  return { text: `≈ ${each.toFixed(1)} flexible airings over ${s.shelf_days} days${ext ? ` (up to ${ext} when content is thin)` : ""}`, sub };
 }

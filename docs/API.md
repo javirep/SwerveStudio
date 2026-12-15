@@ -231,7 +231,7 @@ changes need the editor role or the API key.
 | GET | `/api/schedule/protocols` | lists the channels that have a protocol |
 | GET | `/api/schedule/protocols/:channel` | **the whole protocol**: download it before every schedule run |
 | POST | `/api/schedule/protocols/:channel` | starts an empty protocol for a channel that has none |
-| PATCH | `/api/schedule/protocols/:channel` | settings: `active`, `fallback`, `spacing`, `prime_note`, `default_tolerance_min`, `max_change_pct`, `recompute_hours`, `ext_shelf_weekdays`, `hard_rules`, `upkeep_steps`, `how_it_works` (lists: arrays, or one item per line), `links` ([{label, url}]) |
+| PATCH | `/api/schedule/protocols/:channel` | settings: `active`, `fallback`, `spacing`, `operator_email` (emailed when the schedule falls back to the library), `default_tolerance_min`, `max_change_pct`, `recompute_hours`, `default_shelf_days` (3), `default_ext_shelf_days` (used for series that leave theirs blank; empty = none), `hard_rules`, `upkeep_steps`, `how_it_works` (lists: arrays, or one item per line), `links` ([{label, url}]) |
 | POST | `/api/schedule/protocols/:channel/series` | adds a series (`key`, `name` required) |
 | PATCH | `/api/schedule/protocols/:channel/series/:series` | changes a series (`:series` = its key, e.g. `hot-topics`) |
 | DELETE | `/api/schedule/protocols/:channel/series/:series` | removes a series; refused while a fixed block uses it |
@@ -242,7 +242,7 @@ changes need the editor role or the API key.
 
 - `settings`, `hard_rules`, `how_it_works`, `upkeep_steps`, and `updated_at` (when anything in the protocol last changed);
 - `series`: each series by `key` with `target`, active `boost`, `effective_target`, `fixed_airings`, `flexible_airings`,
-  `shelf_days`, `ext_shelf_days` (on `settings.ext_shelf_weekdays`), `curve` (% by day of age, day 1 = release day),
+  `shelf_days`, `ext_shelf_days` (as set; blank = the protocol default), `effective_shelf_days` / `effective_ext_shelf_days` (what to schedule by: the extended shelf life is used when content within the shelf life is thin, usually weekends and Mondays, before the fallback), `curve` (% by day of age, day 1 = release day),
   `dayparts`, `live_program` and `placeholder` (`program_id`, `length_min`, `now_inside`), and the weekly `review`;
 - `fixed_blocks`: `name`, `days` (`mon` … `sun`), `start` / `end` (HH:MM ET; `crosses_midnight`), `start_tolerance_min`,
   `length_min` (`length_exact` false when it includes Regular Episodes or a program with no length on file) and

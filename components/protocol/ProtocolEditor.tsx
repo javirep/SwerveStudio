@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createProtocolAction, saveSettingsAction } from "@/app/actions/protocols";
-import { WEEKDAYS, duration, weekSummary, type Protocol, type ProtocolChannel, type Weekday } from "@/lib/protocol-shared";
+import { duration, weekSummary, type Protocol, type ProtocolChannel } from "@/lib/protocol-shared";
 import { FixedBlocks } from "./FixedBlocks";
 import { SeriesTargets } from "./SeriesTargets";
 import { Label, Result, SectionHead, btnCls, ghostCls, inputCls, tdCls, thCls, useSave } from "./common";
@@ -91,7 +91,6 @@ function Placeholders({ protocol, today }: { protocol: Protocol; today: string }
   );
 }
 
-const WD_NAMES: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 function Rules({ slug, protocol, canEdit }: { slug: string; protocol: Protocol; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -119,8 +118,9 @@ function Rules({ slug, protocol, canEdit }: { slug: string; protocol: Protocol; 
             <dt className="text-muted">Scheduled tasks use the targets</dt><dd>{protocol.active ? "Yes (live)" : "No (off)"}</dd>
             <dt className="text-muted">Fallback</dt><dd>{protocol.fallback || "—"}</dd>
             <dt className="text-muted">Spacing</dt><dd>{protocol.spacing || "—"}</dd>
-            <dt className="text-muted">Prime time</dt><dd>{protocol.prime_note || "—"}</dd>
-            <dt className="text-muted">Extended shelf life days</dt><dd>{protocol.ext_shelf_weekdays.map((d) => WD_NAMES[d]).join(", ") || "none"}</dd>
+            <dt className="text-muted">Channel operator</dt><dd>{protocol.operator_email || "—"} <span className="text-muted">(emailed when the schedule falls back to the library)</span></dd>
+            <dt className="text-muted">Default shelf life</dt><dd>{protocol.default_shelf_days} days</dd>
+            <dt className="text-muted">Default extended shelf life</dt><dd>{protocol.default_ext_shelf_days ? `${protocol.default_ext_shelf_days} days (used when content is thin)` : "none"}</dd>
             <dt className="text-muted">Default start tolerance</dt><dd>{protocol.default_tolerance_min ? `±${protocol.default_tolerance_min} min` : "exact"}</dd>
             <dt className="text-muted">Weekly target guardrail</dt><dd>{protocol.max_change_pct}% (bigger changes are flagged, not blocked)</dd>
             <dt className="text-muted">Recompute window</dt><dd>{protocol.recompute_hours} h</dd>
@@ -133,9 +133,9 @@ function Rules({ slug, protocol, canEdit }: { slug: string; protocol: Protocol; 
 
 function SettingsForm({ slug, protocol, onDone }: { slug: string; protocol: Protocol; onDone: () => void }) {
   const [v, setV] = useState({
-    active: protocol.active, fallback: protocol.fallback ?? "", spacing: protocol.spacing ?? "", prime_note: protocol.prime_note ?? "",
+    active: protocol.active, fallback: protocol.fallback ?? "", spacing: protocol.spacing ?? "", operator_email: protocol.operator_email ?? "",
+    default_shelf_days: String(protocol.default_shelf_days), default_ext_shelf_days: protocol.default_ext_shelf_days == null ? "" : String(protocol.default_ext_shelf_days),
     default_tolerance_min: String(protocol.default_tolerance_min), max_change_pct: String(protocol.max_change_pct), recompute_hours: String(protocol.recompute_hours),
-    ext_shelf_weekdays: protocol.ext_shelf_weekdays as Weekday[],
     hard_rules: protocol.hard_rules.join("\n"), upkeep_steps: protocol.upkeep_steps.join("\n"), how_it_works: protocol.how_it_works.join("\n"),
     links: protocol.links.map((l) => `${l.label} | ${l.url}`).join("\n"),
   });
@@ -147,7 +147,7 @@ function SettingsForm({ slug, protocol, onDone }: { slug: string; protocol: Prot
     const links = v.links.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [label, ...rest] = l.split("|"); return { label: label.trim(), url: rest.join("|").trim() }; });
     if (links.some((l) => !/^https?:\/\//.test(l.url))) return setLinkError("Each link line must be: Label | https://…");
     setLinkError("");
-    save(() => saveSettingsAction(slug, { ...v, ext_shelf_weekdays: v.ext_shelf_weekdays.length ? v.ext_shelf_weekdays : null, links }), onDone);
+    save(() => saveSettingsAction(slug, { ...v, links }), onDone);
   }
   const area = `${inputCls} w-full font-[inherit]`;
   return (
@@ -158,23 +158,15 @@ function SettingsForm({ slug, protocol, onDone }: { slug: string; protocol: Prot
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <Label label="Fallback (when no series is owed airings)"><input value={v.fallback} onChange={set("fallback")} className={inputCls} /></Label>
-        <Label label="Prime time note"><input value={v.prime_note} onChange={set("prime_note")} className={inputCls} /></Label>
+        <Label label="Channel operator email (notified on library fallback)"><input type="email" value={v.operator_email} onChange={set("operator_email")} className={inputCls} /></Label>
         <Label label="Spacing rule" className="sm:col-span-2"><input value={v.spacing} onChange={set("spacing")} className={inputCls} /></Label>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <Label label="Default start tolerance (± min)"><input type="number" min={0} max={60} value={v.default_tolerance_min} onChange={set("default_tolerance_min")} className={`${inputCls} w-24`} /></Label>
         <Label label="Weekly target guardrail (%)"><input type="number" min={0} max={100} value={v.max_change_pct} onChange={set("max_change_pct")} className={`${inputCls} w-24`} /></Label>
         <Label label="Recompute window (hours)"><input type="number" min={1} max={336} value={v.recompute_hours} onChange={set("recompute_hours")} className={`${inputCls} w-24`} /></Label>
-        <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line px-2 py-1 text-xs text-muted">
-          <legend className="px-1">Extended shelf life days</legend>
-          {WEEKDAYS.map((d) => (
-            <label key={d} className="flex items-center gap-1 text-sm text-foreground">
-              <input type="checkbox" checked={v.ext_shelf_weekdays.includes(d)}
-                onChange={(e) => setV({ ...v, ext_shelf_weekdays: e.target.checked ? WEEKDAYS.filter((x) => x === d || v.ext_shelf_weekdays.includes(x)) : v.ext_shelf_weekdays.filter((x) => x !== d) })} />
-              {WD_NAMES[d]}
-            </label>
-          ))}
-        </fieldset>
+        <Label label="Default shelf life (days)"><input type="number" min={1} max={60} value={v.default_shelf_days} onChange={set("default_shelf_days")} className={`${inputCls} w-24`} /></Label>
+        <Label label="Default extended shelf life (days)"><input type="number" min={1} max={60} value={v.default_ext_shelf_days} onChange={set("default_ext_shelf_days")} placeholder="none" className={`${inputCls} w-24`} /></Label>
       </div>
       <Label label="Hard rules (one per line)"><textarea rows={12} value={v.hard_rules} onChange={set("hard_rules")} className={area} /></Label>
       <Label label="When a new episode arrives (one step per line)"><textarea rows={6} value={v.upkeep_steps} onChange={set("upkeep_steps")} className={area} /></Label>
