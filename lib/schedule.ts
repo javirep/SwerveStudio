@@ -264,8 +264,8 @@ export async function recentChannelTitles(slug: ChannelSlug, airings: Airing[], 
     const r = await db().from("title_platforms").select("title_id, platform_url, platform:platforms!inner(slug)")
       .eq("platform.slug", "frequency").in("title_id", rows.map((x) => x.id)).not("platform_url", "is", null);
     if (r.error) throw new Error(r.error.message);
-    // The stored link opens the video's linear program; drop that part to land on the video's details page.
-    for (const x of r.data ?? []) urls.set(x.title_id as string, (x.platform_url as string).replace(/\/linear\/.*$/, ""));
+    // The stored link opens the video's linear program; swap that part for the video's General (details) page.
+    for (const x of r.data ?? []) urls.set(x.title_id as string, (x.platform_url as string).replace(/\/linear(\/.*)?$/, "/general"));
   }
   return rows.map((r) => ({
     id: r.id, title: r.title, series: r.series_id ? names.get(r.series_id) ?? null : null,
