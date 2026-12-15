@@ -42,7 +42,7 @@ lists the channels that have one. The document holds:
 4. If a series is in more than one channel's protocol, schedule its new episodes on each of those channels, each by
    its own protocol.
 
-### Programs
+### Program's Length
 
 5. Only schedule programs between 15 and 240 minutes long.
 
