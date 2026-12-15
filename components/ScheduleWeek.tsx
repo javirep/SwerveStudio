@@ -6,7 +6,7 @@ import { useMemo, useState, type ComponentProps } from "react";
 import { programKey, ScheduleCalendar, ScheduleLegend } from "@/components/ScheduleCalendar";
 import type { AgeClass, Airing } from "@/lib/schedule-time";
 
-// The newest titles available to the channel (lib/schedule.ts recentChannelTitles).
+// The newest titles of the series in the channel's programming protocol (lib/schedule.ts recentChannelTitles).
 export type RecentTitle = {
   id: string; title: string; series: string | null; season: number | null; episode: number | null;
   releaseDate: string | null; licensor: string | null;
