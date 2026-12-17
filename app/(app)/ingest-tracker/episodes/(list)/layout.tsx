@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { FilterArea, FilterBar, FilterBarSkeleton, type FilterField } from "@/components/FilterBar";
 import { listChannels, listOperators } from "@/lib/ingest-tracker/store";
@@ -28,6 +29,7 @@ function fields(channels: [string, string][] = [], operators: [string, string][]
 }
 
 async function Filters() {
+  await connection(); // request time only: never read the database while prerendering at build
   const [channels, operators] = await Promise.all([listChannels(), listOperators()]);
   return <FilterBar fields={fields(channels.map((c) => [c.key, c.name]), operators.map((o) => [o.id, o.name]))} />;
 }
