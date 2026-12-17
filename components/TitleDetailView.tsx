@@ -7,6 +7,7 @@ import { dealLabel } from "@/lib/deals";
 import { Suspense } from "react";
 import { EditLink } from "./ingest/EditorsOnly";
 import { PlatformsBox, TitlePlatforms } from "./TitlePlatforms";
+import { IngestTrackerPanel } from "./ingest-tracker/TitlePanel";
 
 // Awaits params, so it must be rendered inside <Suspense>.
 export async function TitleDetailView({ source, params }: { source: TitleSource; params: Promise<{ id: string }> }) {
@@ -74,6 +75,9 @@ export async function TitleDetailView({ source, params }: { source: TitleSource;
           </Suspense>
         </div>
       )}
+      <Suspense fallback={null}>
+        <div className="mt-4 empty:hidden"><IngestTrackerPanel titleId={t.id} /></div>
+      </Suspense>
     </>
   );
 }
