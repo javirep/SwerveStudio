@@ -274,6 +274,44 @@ Instructions (SKILL.md files) that teach an AI how to do Swerve work, shown on *
 | GET | `/api/ai-skills` | lists the skills: `slug`, `name`, `description`, `url` |
 | GET | `/api/ai-skills/:slug` | the skill's SKILL.md as Markdown (`?download=1` saves it as a file) |
 
+## Ingest Tracker
+
+New episodes on the channels the ingest pipeline feeds (Swerve Sports Talk `swerve`, MTN `meidas`, Huberman Lab
+`huberman`, Swerve Combat `combat`), from MRSS feed to finished Frequency program. Pages: `/ingest-tracker`.
+Reads need a signed-in user (any role) or the API key; changes need the editor role or the API key. With the API key,
+send `X-Actor: <who>` (e.g. `Ingest automation`) to label the change in the tracker's activity.
+
+Episodes are `ING-0042` (or `42`, or the episode's feed GUID where a path says `:ref`); failures are `FAIL-0007`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/ingest-tracker/episodes` | list. Filters: `channel`, `status` (`open` or a status), `task`, `assignee` (name, email or `unassigned`), `priority`, `q`, `guid`, `backlog` (`include`/`exclude`/`only`), `program_created`, `has_ad_breaks`, `watch` (`any`/`warn`/`alert`/`final`), `since_days`, `sort` (`newest`/`oldest`/`priority`/`due`), `page`, `page_size` (≤ 500). Returns `{ data, total }` |
+| POST | `/api/ingest-tracker/episodes` | add one, a list or `{ items }`: `title` and `channel` required; `guid`, `series`, `season`, `episode`, `priority`, `assignee`, `due_date`, `notes`, … A GUID already tracked is skipped (`data.skipped`) |
+| GET | `/api/ingest-tracker/episodes/:ref` | one episode with its failures, last 50 activity entries and `studio_title` |
+| PATCH | `/api/ingest-tracker/episodes/:ref` | change `status`, `priority`, `task_type`, `assignee`, `due_date`, `program_created`, `program_id` (also sets `program_created`), `updated_in_mt`, `notes`, `operator_notes`, `tags`, `frequency_video_id`, `title`, `series`, `season`, `episode`, `channel`, `youtube_url`, `ingested_at`, `duration_min`, `requestor` |
+| DELETE | `/api/ingest-tracker/episodes/:ref` | remove an episode |
+| POST | `/api/ingest-tracker/episodes/bulk` | `{ "ids": ["ING-0042"], "patch": { "assignee": "Duline" } }` |
+| GET | `/api/ingest-tracker/failures` | `status` (`open`/`resolved`), `channel`, `since_days` |
+| POST | `/api/ingest-tracker/failures` | the pipeline reports a failed step: `{ channel?, title?, guid?, stage, message, source? }` (one, a list or `{ items }`). An open failure with the same GUID (or, without one, the same channel, title and stage) is counted again (`occurrences`) instead of duplicated |
+| PATCH | `/api/ingest-tracker/failures/:ref` | `{ "status": "resolved" \| "open", "note"?: "…" }` |
+| GET | `/api/ingest-tracker/summary` | dashboard counts |
+| GET | `/api/ingest-tracker/activity` | `limit` (≤ 500), `episode` |
+| GET | `/api/ingest-tracker/sync` | last run of each background sync |
+| POST | `/api/ingest-tracker/sync` | runs the syncs that are due (feeds every 15 min; Frequency and titles every 30). `{ "jobs": ["feeds"] }` runs those now |
+
+**Workflow.** A New or In Progress episode on one of the setup tasks moves along by itself: no ad breaks (feed cue
+points or Frequency breaks) → **Ad Breaks**; no program → **Program Setup**; title not recorded → **Update Master
+Tracker**; all three → **Done**, with the reason. Reopening an automatically closed episode keeps it open. Open
+episodes ingested more than 14 days ago are **backlog**: hidden from the open views, never changed.
+
+**Background syncs** (`lib/ingest-tracker/sync.ts`). *Feeds* read each channel's MRSS feed (Settings tab) and add new
+episodes or refresh feed fields; workflow fields are never touched, and the signed media link is never stored, only
+its expiry. *Frequency* looks videos up by GUID in Frequency Studio (needs the `FREQUENCY_*` variables) for the video
+id, status, programs and ad breaks; a program there marks the program created. *Titles* ticks **Updated in MT** when a
+Titles Tracker title has the episode's GUID as its id; unticking by hand is kept. A feed episode Frequency hasn't
+picked up after 3 h is flagged (12 h: alert; media link expiring within 48 h: final). Studio has no timer: the tracker
+pages start due syncs after they load, and a scheduler can call `POST /api/ingest-tracker/sync` with the API key.
+
 ## Errors
 
 `{ "error": "...", "details": ... }` with:
