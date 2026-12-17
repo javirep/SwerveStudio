@@ -26,8 +26,8 @@ lists the channels that have one. The document holds:
   `default_shelf_days`, `default_ext_shelf_days`, `dayparts` (minutes ET), `recompute_hours` (how far ahead to plan).
 - **hard_rules**: the channel's own rules. Follow every one.
 - **series**: every show the channel schedules, with its weekly `target` (airings per week, fixed blocks included),
-  `effective_shelf_days`, `effective_ext_shelf_days`, `curve` (share of an episode's airings by day of age; day 1 =
-  release day), `dayparts` (when it may air) and its live / placeholder programs.
+  `effective_shelf_days`, `effective_ext_shelf_days`, `curve` (share of an episode's airings by day of age, one value
+  per day from D0 = release day), `dayparts` (when it may air) and its live / placeholder programs.
 - **fixed_blocks** / **fixed_blocks_by_day**: blocks that air at a set time, with their programs in play order.
   Everything else is **flexible time**.
 
@@ -64,8 +64,10 @@ lists the channels that have one. The document holds:
 
 ### Freshness
 
-12. An episode's release date (day 1) comes from the Master Tracker, never from the date its program was created in
-    Frequency. If the release date can't be found, don't treat the episode as fresh; list it in the report.
+12. Age is counted in ET calendar days from the release date: the release day is D0, the next day D1, and so on. A
+    shelf life of N days means the episode is within it from D0 through DN (N + 1 calendar days); the same for the
+    extended shelf life. An episode's release date (D0) comes from the Master Tracker, never from the date its program
+    was created in Frequency. If the release date can't be found, don't treat the episode as fresh; list it in the report.
 13. An episode may air in flexible time while it is within its series' shelf life. When there isn't enough content
     within shelf life, it may air up to its extended shelf life. Library series (no shelf life) have no limit.
 14. Don't schedule an episode in flexible time if it will already be past its shelf life when the first allowed

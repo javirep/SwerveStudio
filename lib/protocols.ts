@@ -158,9 +158,14 @@ function curveOf(v: unknown, errors: Record<string, string>): number[] | undefin
   if (v === undefined) return undefined;
   if (v === null || v === "") return [];
   const items = typeof v === "string" ? v.split(/[,\s]+/).filter(Boolean).map(Number) : Array.isArray(v) ? v.map(Number) : null;
-  if (!items || items.some((x) => !Number.isFinite(x) || x < 0)) { errors.curve = "Must be numbers of 0 or more (array or comma-separated), one per day of age."; return undefined; }
+  if (!items || items.some((x) => !Number.isFinite(x) || x < 0)) { errors.curve = "Must be numbers of 0 or more (array or comma-separated), one per day of age from D0 (release day)."; return undefined; }
   return items.map((x) => Math.round(x));
 }
+
+// Age counts from D0 (release day): a 3-day shelf life is D0–D3, so the curve has one value per day D0 … D<shelf>
+// (or D<extended shelf>): shelf + 1 values.
+const curveLength = (s: Partial<ProtocolSeries>) => (s.shelf_days == null ? 0 : Math.max(s.shelf_days, s.ext_shelf_days ?? 0) + 1);
+const nextCurveDay = (last: number | undefined) => (last === 0 ? 0 : Math.max(5, Math.round((last ?? 10) * 0.6)));
 
 // Rules that involve more than one field, checked on the series as it would be saved.
 function seriesRules(s: Partial<ProtocolSeries>, errors: Record<string, string>) {
@@ -168,10 +173,10 @@ function seriesRules(s: Partial<ProtocolSeries>, errors: Record<string, string>)
   if (s.ext_shelf_days != null && (s.shelf_days == null || s.ext_shelf_days <= s.shelf_days))
     errors.ext_shelf_days = s.shelf_days == null ? "A series with no shelf limit can't have an extended shelf life." : `Must be longer than the shelf life (${s.shelf_days} days).`;
   if (s.ext_shelf_days != null && s.ext_shelf_days > 60) errors.ext_shelf_days = "At most 60 days.";
-  const need = s.shelf_days == null ? 0 : Math.max(s.shelf_days, s.ext_shelf_days ?? 0);
+  const need = curveLength(s);
   if (errors.curve) { /* already reported (not numbers) */ }
   else if (s.curve?.length && s.shelf_days == null) errors.curve = "A series with no shelf limit has no curve; leave it empty.";
-  else if (s.curve?.length && s.curve.length !== need) errors.curve = `Give one value per day of age: ${need} (the ${s.ext_shelf_days ? "extended " : ""}shelf life).`;
+  else if (s.curve?.length && s.curve.length !== need) errors.curve = `Give one value per day of age, D0 (release day) to D${need - 1} (the ${s.ext_shelf_days ? "extended " : ""}shelf life): ${need} values.`;
   if ((s.boost_amount == null) !== (s.boost_until == null)) errors.boost_amount = "A boost needs both the extra airings and the end date.";
   if (s.boost_amount === 0) errors.boost_amount = "Use a number other than 0, or remove the boost.";
 }
@@ -203,15 +208,14 @@ export async function updateSeries(channelRef: string, seriesRef: string, body: 
   const curve = curveOf(body.curve, errors);
   if (curve) values.curve = curve;
   if ("key" in values && protocol.series.some((s) => s.key === values.key && s.id !== current.id)) errors.key = "Another series in this protocol has this key.";
-  // Changing the shelf life without a curve resizes the curve: extra days get 60% of the last day's value.
+  // Changing the shelf life without a curve resizes the curve: extra days get 60% of the last day's value (at least 5, or 0 after a 0).
   const next = { ...current, ...values } as ProtocolSeries;
   if (!("curve" in body) && ("shelf_days" in values || "ext_shelf_days" in values)) {
     if (next.shelf_days == null) { next.ext_shelf_days = null; next.curve = []; values.ext_shelf_days = null; }
     else {
       if (next.ext_shelf_days != null && next.ext_shelf_days <= next.shelf_days && !("ext_shelf_days" in values)) { next.ext_shelf_days = null; values.ext_shelf_days = null; }
-      const need = Math.max(next.shelf_days, next.ext_shelf_days ?? 0);
       const old = current.curve;
-      next.curve = Array.from({ length: need }, (_, d) => old[d] ?? Math.max(5, Math.round((old[old.length - 1] ?? 10) * 0.6)));
+      next.curve = Array.from({ length: curveLength(next) }, (_, d) => old[d] ?? nextCurveDay(old[old.length - 1]));
     }
     values.curve = next.curve;
   }

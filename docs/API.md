@@ -242,7 +242,7 @@ changes need the editor role or the API key.
 
 - `settings`, `hard_rules`, `how_it_works`, `upkeep_steps`, and `updated_at` (when anything in the protocol last changed);
 - `series`: each series by `key` with `target`, active `boost`, `effective_target`, `fixed_airings`, `flexible_airings`,
-  `shelf_days`, `ext_shelf_days` (as set; blank = the protocol default), `effective_shelf_days` / `effective_ext_shelf_days` (what to schedule by: the extended shelf life is used when content within the shelf life is thin, usually weekends and Mondays, before the fallback), `curve` (% by day of age, day 1 = release day),
+  `shelf_days`, `ext_shelf_days` (as set; blank = the protocol default), `effective_shelf_days` / `effective_ext_shelf_days` (what to schedule by: the extended shelf life is used when content within the shelf life is thin, usually weekends and Mondays, before the fallback), `curve` (% by day of age, one value per day from D0 = release day; a shelf life of N days is D0–DN),
   `dayparts`, `live_program` and `placeholder` (`program_id`, `length_min`, `now_inside`), and the weekly `review`;
 - `fixed_blocks`: `name`, `days` (`mon` … `sun`), `start` / `end` (HH:MM ET; `crosses_midnight`), `start_tolerance_min`,
   `length_min` (`length_exact` false when it includes Regular Episodes or a program with no length on file) and
@@ -251,7 +251,7 @@ changes need the editor role or the API key.
 - `fixed_blocks_by_day`: each weekday's blocks in order; everything else is flexible time.
 
 **Series fields** (PATCH sends only what changes; empty clears): `name`, `key`, `target`, `shelf_days` (blank = no
-limit), `ext_shelf_days`, `curve` (one value per day up to the extended shelf life; changing `shelf_days` alone resizes
+limit), `ext_shelf_days`, `curve` (one value per day of age, D0 = release day, up to the extended shelf life: shelf + 1 values; changing `shelf_days` alone resizes
 it), `dayparts`, `avg_length_min`, `episodes_per_week`, `note`, `boost_amount` + `boost_until` (YYYY-MM-DD) + `boost_note`,
 `live_program_id`, `live_length_min`, `placeholder_program_id`, `placeholder_length_min`, `placeholder_video_id`,
 `publishes`, `series_id` (Titles Tracker series). Written by the scheduled tasks:

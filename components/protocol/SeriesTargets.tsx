@@ -200,7 +200,7 @@ const TEXT_FIELDS: [keyof ProtocolSeries, string, string][] = [
   ["name", "Name", "w-64"], ["key", "Key (for the API)", "w-40"],
   ["episodes_per_week", "New episodes / week", "w-24"], ["avg_length_min", "Avg length (min)", "w-24"],
   ["shelf_days", "Shelf life (days, blank = library)", "w-24"], ["ext_shelf_days", "Extended shelf life (days)", "w-24"],
-  ["curve", "Curve by day of age (%)", "w-40"],
+  ["curve", "Curve by day of age, from D0 = release day (%)", "w-40"],
   ["live_program_id", "Live program id", "w-32"], ["live_length_min", "Live program length (min)", "w-24"],
   ["placeholder_program_id", "Placeholder program id", "w-32"], ["placeholder_length_min", "Placeholder length (min)", "w-24"],
   ["placeholder_video_id", "Placeholder video id", "w-48"],
@@ -244,7 +244,7 @@ function RulesForm({ slug, protocol, r, canEdit, onDone }: { slug: string; proto
         </fieldset>
       </div>
       <p className="max-w-4xl text-xs text-muted">
-        Day 1 is the release day. The curve splits each episode&apos;s flexible airings across its shelf life (one value per day, up to the extended shelf life);
+        Age counts from D0, the release day; the next day is D1. A 3-day shelf life is D0–D3. The curve splits each episode&apos;s flexible airings across its shelf life (one value per day from D0, up to the extended shelf life);
         fixed blocks are on top of it. Extended shelf life: when there isn&apos;t enough content within the shelf life (usually weekends and Mondays), titles may be scheduled up to that many days old, before the fallback. Blank = the protocol default ({protocol.default_shelf_days} days shelf life, {protocol.default_ext_shelf_days ?? "no"} days extended).
         Changing the shelf life in the table resizes the curve for you. The live and placeholder program ids and lengths are what the fixed blocks air.
       </p>

@@ -195,17 +195,18 @@ export function extShelf(s: Pick<ProtocolSeries, "shelf_days" | "ext_shelf_days"
   return e != null && e > s.shelf_days ? e : null;
 }
 
-// "≈ 4.2 flexible airings over 3 days" for one new episode, split by the curve.
+// "≈ 4.2 flexible airings over D0–D3" for one new episode, split by the curve. Age counts from D0 (release day),
+// so a 3-day shelf life is 4 calendar days.
 export function perEpisode(r: SeriesStats, defaultExt: number | null = null) {
   const s = r.series;
   if (s.shelf_days == null) return { text: "Library: no freshness limit", sub: [] as string[] };
   if (!s.episodes_per_week) return { text: `Fixed blocks only · ${s.shelf_days}-day shelf`, sub: [] };
-  const cover = Math.min(1, (s.shelf_days * s.episodes_per_week) / 7);
+  const cover = Math.min(1, ((s.shelf_days + 1) * s.episodes_per_week) / 7);
   const each = (r.flexible * cover) / s.episodes_per_week;
   const total = s.curve.reduce((a, b) => a + b, 0) || 1;
   const sub: string[] = [];
   if (cover < 0.999) sub.push(`Fresh ~${(cover * 7).toFixed(1)} of 7 days → ~${(r.flexible * (1 - cover)).toFixed(1)}/wk go to the fallback`);
-  sub.push(s.curve.map((x, i) => (x ? `D${i + 1} ${((each * x) / total).toFixed(1)}` : null)).filter(Boolean).join(" · ") || "no curve set");
+  sub.push(s.curve.map((x, i) => (x ? `D${i} ${((each * x) / total).toFixed(1)}` : null)).filter(Boolean).join(" · ") || "no curve set");
   const ext = extShelf(s, defaultExt);
-  return { text: `≈ ${each.toFixed(1)} flexible airings over ${s.shelf_days} days${ext ? ` (up to ${ext} when content is thin)` : ""}`, sub };
+  return { text: `≈ ${each.toFixed(1)} flexible airings over D0–D${s.shelf_days}${ext ? ` (up to D${ext} when content is thin)` : ""}`, sub };
 }
