@@ -4,6 +4,7 @@
 // scheduled, and the series' weekly target (airings per Mon–Sun week, fixed blocks and active boosts included).
 
 import Link from "next/link";
+import { useState } from "react";
 import { programKey } from "@/components/ScheduleCalendar";
 import { weekSummary, type Protocol, type ProtocolSeries } from "@/lib/protocol-shared";
 import type { Airing } from "@/lib/schedule-time";
@@ -38,7 +39,8 @@ export function seriesMatcher(series: ProtocolSeries[]) {
 
 type Row = { key: string; name: string; aired: number; scheduled: number; target: number | null; boost: number; programs: Set<string> };
 
-// Hovering a series highlights its airings in the calendar (onHover gets their program keys).
+// Hovering a series highlights its airings in the calendar (onHover gets their program keys); clicking it keeps them
+// highlighted until it is clicked again (or another series is clicked).
 export function ProtocolMix({ protocol, airings, monday, now, today, slug, onHover }: {
   protocol: Protocol; airings: Airing[]; monday: string; now: string; today: string; slug: string;
   onHover?: (programs: ReadonlySet<string> | null) => void;
@@ -71,8 +73,18 @@ export function ProtocolMix({ protocol, airings, monday, now, today, slug, onHov
   const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "–");
   const otherList = [...otherNames.entries()].sort((a, b) => b[1] - a[1]);
 
+  const [pinned, setPinned] = useState<string | null>(null);
+  const programsOf = (key: string | null) => (key === null ? null : key === other.key ? other.programs : rows.get(key)?.programs ?? null);
+  const rowProps = (key: string) => ({
+    onMouseEnter: () => onHover?.(programsOf(key)),
+    onClick: () => setPinned((p) => (p === key ? null : key)), // the hovered row stays highlighted either way
+    "aria-pressed": pinned === key,
+    title: pinned === key ? "Click to stop highlighting" : "Click to keep its airings highlighted",
+    className: `cursor-pointer ${pinned === key ? "bg-accent/10 shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-subtle/60"}`,
+  });
+
   return (
-    <details open className="group rounded-lg border border-line bg-surface" onMouseLeave={() => onHover?.(null)}>
+    <details open className="group rounded-lg border border-line bg-surface" onMouseLeave={() => onHover?.(programsOf(pinned))}>
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
         <span className="font-semibold">Week vs programming protocol</span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
@@ -102,7 +114,7 @@ export function ProtocolMix({ protocol, airings, monday, now, today, slug, onHov
               const tone = !t ? "text-muted" : Math.abs(n - t) <= t * 0.1 ? "text-green-700 dark:text-green-400"
                 : n < t ? "text-amber-700 dark:text-amber-400" : "text-sky-700 dark:text-sky-400";
               return (
-                <tr key={r.key} onMouseEnter={() => onHover?.(r.programs)} className="hover:bg-subtle/60">
+                <tr key={r.key} {...rowProps(r.key)}>
                   <td className="px-3 py-1.5">{r.name}{r.boost ? <span className="ml-1.5 text-[11px] text-muted" title="Active boost">+{r.boost} boost</span> : null}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{r.aired}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-muted">{r.scheduled}</td>
@@ -113,11 +125,11 @@ export function ProtocolMix({ protocol, airings, monday, now, today, slug, onHov
                 </tr>
               );
             })}
-            <tr className="text-muted hover:bg-subtle/60" onMouseEnter={() => onHover?.(other.programs)}>
-              <td className="px-3 py-1.5">
+            <tr {...rowProps(other.key)}>
+              <td className="px-3 py-1.5 text-muted">
                 {otherList.length ? (
                   <details>
-                    <summary className="cursor-pointer">{other.name}</summary>
+                    <summary className="cursor-pointer" onClick={(e) => e.stopPropagation()}>{other.name}</summary>
                     <ul className="mt-1 space-y-0.5 text-[11px]">
                       {otherList.slice(0, 15).map(([name, c]) => <li key={name}>{name} <span className="tabular-nums">({c})</span></li>)}
                     </ul>
