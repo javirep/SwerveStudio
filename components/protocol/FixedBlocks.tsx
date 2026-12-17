@@ -31,14 +31,7 @@ export function FixedBlocks({ slug, protocol, canEdit, today }: { slug: string; 
           <span>Flexible <b className="text-foreground tabular-nums">{est}{h(sum.flexibleMin)}</b> ({pc(sum.flexibleMin)})</span>
           <span>of 168 h a week (Mon–Sun)</span>
         </div>
-        <div role="img" aria-label={`Week: ${BLOCK_TYPES.map((t) => `${BLOCK_TYPE_NAMES[t]} ${sum.byType[t].airings} airings, ${h(sum.byType[t].min)}`).join("; ")}; flexible ${h(sum.flexibleMin)}`}
-          className="flex h-5 overflow-hidden rounded border border-line">
-          {BLOCK_TYPES.map((t) => sum.byType[t].min > 0 && (
-            <span key={t} className={`${TYPE_COLORS[t]} h-full`} style={{ width: `${sum.byType[t].min / 100.8}%` }}
-              title={`${BLOCK_TYPE_NAMES[t]}: ${sum.byType[t].airings} airings, ${h(sum.byType[t].min)}`} />
-          ))}
-          <span className="h-full flex-1" style={FLEX_STYLE} title={`Flexible: ${h(sum.flexibleMin)}`} />
-        </div>
+        <DayStrips blocks={blocks} byId={byId} editing={edit} onPick={(id) => setEdit(edit === id ? null : id)} />
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
           {BLOCK_TYPES.map((t) => (
             <span key={t} className="flex items-center gap-1.5 whitespace-nowrap">
@@ -47,7 +40,7 @@ export function FixedBlocks({ slug, protocol, canEdit, today }: { slug: string; 
           ))}
           <span className="flex items-center gap-1.5 whitespace-nowrap"><i className="inline-block size-2.5 rounded-sm border border-muted" style={FLEX_STYLE} />Flexible <b className="tabular-nums">{est}{h(sum.flexibleMin)}</b></span>
         </div>
-        <p className="text-xs text-muted">Fixed counts each program airing. ~ = includes Regular Episodes or programs with no length on file, so it&apos;s estimated.</p>
+        <p className="text-xs text-muted">Hover a block to see it across the week; click it to edit. Fixed counts each program airing. ~ = includes Regular Episodes or programs with no length on file, so it&apos;s estimated.</p>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -218,6 +211,86 @@ function BlockForm({ slug, protocol, block, byId, onDone }: {
         Types: Live Event = the series&apos; live program. Premiere Placeholder = its placeholder program (can air any number of times).
         Regular Episode = the newest episode&apos;s own program; its length varies. Program ids and lengths are set in each series&apos; Rules.
       </p>
+    </div>
+  );
+}
+
+// The fixed blocks laid out on the week: each program in its slot (Regular Episodes at the series' average length).
+// A block running past midnight continues at the start of the next day (Sunday into Monday).
+const HOUR_TICKS = [0, 3, 6, 9, 12, 15, 18, 21];
+const hourText = (h: number) => (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`);
+
+type Seg = { blockId: string; block: string; type: BlockType; series: string; day: number; start: number; end: number; startClock: string };
+
+function blockSegs(blocks: FixedBlock[], byId: Map<string, ProtocolSeries>): Seg[] {
+  const out: Seg[] = [];
+  for (const b of blocks) for (const d of b.days) {
+    let start = b.start_min;
+    for (const p of b.programs) {
+      const s = byId.get(p.series_id);
+      const len = programLength(p.type, s).min;
+      const base = { blockId: b.id, block: b.name, type: p.type, series: s?.name ?? "Unknown series", startClock: clock(start) };
+      if (start + len <= 1440) out.push({ ...base, day: d, start, end: start + len });
+      else {
+        if (start < 1440) out.push({ ...base, day: d, start, end: 1440 });
+        out.push({ ...base, day: (d % 7) + 1, start: Math.max(0, start - 1440), end: start + len - 1440 });
+      }
+      start += len;
+    }
+  }
+  return out;
+}
+
+
+// One 24 h bar per day, midnight to midnight, with the day's fixed hours on the right. Hatched = flexible time.
+// Hovering a block highlights it on every day; clicking it opens its editor.
+function DayStrips({ blocks, byId, editing, onPick }: {
+  blocks: FixedBlock[]; byId: Map<string, ProtocolSeries>; editing: string | null; onPick: (id: string) => void;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const segs = useMemo(() => blockSegs(blocks, byId), [blocks, byId]);
+  const active = hover ?? editing;
+  const pct = (m: number) => `${(m / 1440) * 100}%`;
+  const row = "grid min-w-[640px] grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2";
+
+  return (
+    <div className="overflow-x-auto" onMouseLeave={() => setHover(null)}>
+      <div className="space-y-1">
+        {DAY_NAMES.map((d, i) => {
+          const day = segs.filter((x) => x.day === i + 1);
+          const fixed = day.reduce((a, x) => a + x.end - x.start, 0);
+          return (
+            <div key={d} className={row}>
+              <span className="text-xs font-medium">{d}</span>
+              <div className="relative h-6 overflow-hidden rounded border border-line" style={FLEX_STYLE}>
+                {HOUR_TICKS.slice(1).map((h) => <i key={h} className="absolute inset-y-0 border-l border-line/70" style={{ left: pct(h * 60) }} />)}
+                {day.map((x, k) => {
+                  const dim = active && active !== x.blockId;
+                  return (
+                    <button
+                      key={k} type="button"
+                      onMouseEnter={() => setHover(x.blockId)} onFocus={() => setHover(x.blockId)} onClick={() => onPick(x.blockId)}
+                      title={`${x.block}\n${x.series} · ${BLOCK_TYPE_NAMES[x.type]}\n${x.startClock}, ${duration(x.end - x.start)}`}
+                      className={`absolute inset-y-0 transition-opacity ${TYPE_COLORS[x.type]} ${dim ? "opacity-25" : ""} ${active === x.blockId ? "ring-2 ring-inset ring-foreground/70" : ""}`}
+                      style={{ left: pct(x.start), width: `calc(${pct(x.end - x.start)} - 1px)` }}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-right text-xs tabular-nums text-muted" title="Fixed time this day">{(fixed / 60).toFixed(1)} h</span>
+            </div>
+          );
+        })}
+        <div className={row}>
+          <span />
+          <div className="relative h-4">
+            {HOUR_TICKS.map((h) => (
+              <span key={h} className={`absolute text-[10px] tabular-nums text-muted ${h === 0 ? "" : "-translate-x-1/2"}`} style={{ left: pct(h * 60) }}>{hourText(h)}</span>
+            ))}
+          </div>
+          <span />
+        </div>
+      </div>
     </div>
   );
 }
