@@ -69,7 +69,7 @@ export function SeriesTargets({ slug, protocol, canEdit, today }: { slug: string
             <tr>
               <th className={thCls}>Series</th>
               <th className={`${thCls} text-right`} title="Airings in the fixed blocks above">Fixed</th>
-              <th className={`${thCls} text-right`} title="Airings per Mon–Sun week, fixed blocks included">Target</th>
+              <th className={`${thCls} text-right`} title="Airings per Mon–Sun week, fixed blocks included">Target airings</th>
               <th className={`${thCls} text-right`} title="Days an episode may air, release day included. Blank = no limit (library).">Shelf life</th>
               <th className={`${thCls} text-right`} title={`How old a title may be when content is thin (usually weekends and Mondays), before the fallback. Blank = default${defExt ? ` (${defExt} days)` : " (none)"}.`}>Ext. shelf</th>
               <th className={`${thCls} text-right`} title="Airings placed in flexible time: target minus fixed">Flexible</th>
