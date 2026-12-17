@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ScheduleSkeleton } from "@/components/ScheduleCalendar";
 import { FilteredSchedule, ShowFilter, WeekLink } from "@/components/ScheduleWeek";
 import { str, type SearchParams } from "@/lib/params";
+import { getProtocol } from "@/lib/protocols";
 import { addDays, CHANNELS, etDate, getWeekSchedule, isChannel, recentChannelTitles, mondayOf, WEEKS_BACK, type ChannelSlug } from "@/lib/schedule";
 
 export async function generateMetadata({ params }: PageProps<"/schedule/[channel]">): Promise<Metadata> {
@@ -49,7 +50,10 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
   // Days we have data for: the public file, plus earlier days when Studio's API answered.
   const available = { from: schedule.past === "studio" ? monday : epgFrom, to: etDate(schedule.epg.to) };
   const week = schedule.airings;
-  const recent = await recentChannelTitles(slug, week, sunday);
+  const [recent, protocol] = await Promise.all([
+    recentChannelTitles(slug, week, sunday),
+    getProtocol(slug).then((r) => r.protocol, () => null), // no protocol (or no channel row): no comparison
+  ]);
 
   const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const base = `/schedule/${slug}`;
@@ -85,7 +89,7 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
         Past days come from Frequency Studio; upcoming days from Frequency&apos;s public schedule.
         &ldquo;Channel licensor&rdquo; is {CHANNELS[slug].primaryLicensor}. Hover a program for details; programs in the tracker open their title.
       </p>
-      <FilteredSchedule airings={week} recent={recent} monday={monday} available={available} now={now} />
+      <FilteredSchedule airings={week} recent={recent} monday={monday} available={available} now={now} protocol={protocol} today={etDate(now)} slug={slug} />
     </div>
   );
 }

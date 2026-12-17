@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type ComponentProps } from "react";
+import { ProtocolMix } from "@/components/ProtocolMix";
 import { programKey, ScheduleCalendar, ScheduleLegend } from "@/components/ScheduleCalendar";
+import type { Protocol } from "@/lib/protocol-shared";
 import type { AgeClass, Airing } from "@/lib/schedule-time";
 
 // The newest titles of the series in the channel's programming protocol (lib/schedule.ts recentChannelTitles).
@@ -55,11 +57,13 @@ export function ShowFilter({ airings }: { airings: Airing[] }) {
   );
 }
 
-export function FilteredSchedule({ airings, recent, ...calendar }: Omit<ComponentProps<typeof ScheduleCalendar>, "airings" | "highlight"> & {
+export function FilteredSchedule({ airings, recent, protocol, today, slug, ...calendar }: Omit<ComponentProps<typeof ScheduleCalendar>, "airings" | "highlight"> & {
   airings: Airing[]; recent: RecentTitle[];
+  protocol?: Protocol | null; today: string; slug: string; // the week vs the programming protocol, under the calendar
 }) {
   const show = useShow();
   const [hovered, setHovered] = useState<string | null>(null);
+  const [seriesHover, setSeriesHover] = useState<ReadonlySet<string> | null>(null);
   const [query, setQuery] = useState("");
   const shown = show ? airings.filter((a) => showOf(a) === show) : airings;
   const counts: Partial<Record<AgeClass, number>> = {};
@@ -77,7 +81,7 @@ export function FilteredSchedule({ airings, recent, ...calendar }: Omit<Componen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, shown]);
   const recentShown = q ? recent.filter((t) => has(t.title, t.series)) : recent;
-  const highlight = hovered ? new Set([hovered]) : found?.keys ?? null;
+  const highlight = hovered ? new Set([hovered]) : seriesHover ?? found?.keys ?? null;
 
   return (
     <>
@@ -92,6 +96,9 @@ export function FilteredSchedule({ airings, recent, ...calendar }: Omit<Componen
           <RecentEpisodes recent={recentShown} airings={shown} onHover={setHovered} filtered={!!q} />
         </div>
       </div>
+      {protocol && protocol.series.length > 0 && (
+        <ProtocolMix protocol={protocol} airings={airings} monday={calendar.monday} now={calendar.now} today={today} slug={slug} onHover={setSeriesHover} />
+      )}
     </>
   );
 }
