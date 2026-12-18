@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type ComponentProps } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useState, useTransition, type ComponentProps } from "react";
 import { ProtocolMix } from "@/components/ProtocolMix";
 import { programKey, ScheduleCalendar, ScheduleLegend } from "@/components/ScheduleCalendar";
 import type { Protocol } from "@/lib/protocol-shared";
@@ -181,4 +181,16 @@ export function WeekLink({ href, ...rest }: ComponentProps<typeof Link> & { href
   const show = useShow();
   const sep = href.includes("?") ? "&" : "?";
   return <Link href={show ? `${href}${sep}show=${encodeURIComponent(show)}` : href} {...rest} />;
+}
+
+// Loads the week again from Frequency Studio, keeping the current week on screen until the new data arrives.
+export function RefreshSchedule() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <button type="button" onClick={() => start(() => router.refresh())} disabled={pending}
+      className="rounded-md border border-line px-2.5 py-1 text-xs hover:border-accent hover:text-accent disabled:opacity-60">
+      {pending ? "Refreshing…" : "Refresh schedule"}
+    </button>
+  );
 }

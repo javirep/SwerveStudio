@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ScheduleSkeleton } from "@/components/ScheduleCalendar";
-import { FilteredSchedule, ShowFilter, WeekLink } from "@/components/ScheduleWeek";
+import { FilteredSchedule, RefreshSchedule, ShowFilter, WeekLink } from "@/components/ScheduleWeek";
 import { str, type SearchParams } from "@/lib/params";
 import { getProtocol } from "@/lib/protocols";
 import { addDays, CHANNELS, etDate, getWeekSchedule, isChannel, recentChannelTitles, mondayOf, WEEKS_BACK, type ChannelSlug } from "@/lib/schedule";
@@ -71,9 +71,12 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
           {monday !== thisWeek && <WeekLink href={base} className="text-sm text-muted hover:text-accent">This week</WeekLink>}
           <ShowFilter airings={week} />
         </div>
-        <p className="text-xs text-muted">
-          Eastern Time · Frequency Studio schedule as of {new Date(schedule.fetchedAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs text-muted">
+            Eastern Time · Frequency Studio schedule as of {new Date(schedule.fetchedAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET
+          </p>
+          <RefreshSchedule />
+        </div>
       </div>
       {schedule.status === "not-configured" && (
         <p className="rounded-md bg-amber-400/15 px-3 py-2 text-sm">The schedule needs the Frequency login (FREQUENCY_* environment variables), which isn&apos;t set here.</p>
