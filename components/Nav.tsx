@@ -16,6 +16,7 @@ export const TRACKER_TABS = [
 
 const NAV = [
   { href: "/titles-tracker/titles", label: "Titles Tracker", sections: ["/titles-tracker"] },
+  { href: "/ingest-tracker", label: "Ingest Tracker", sections: ["/ingest-tracker"] },
   { href: "/schedule", label: "Schedule", sections: ["/schedule"] },
   { href: "/vod", label: "VOD", sections: ["/vod"] },
   { href: "/ai-skills", label: "AI skills", sections: ["/ai-skills"] },

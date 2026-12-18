@@ -41,11 +41,22 @@ function getSession(fresh = false): Promise<Session> {
 
 // GET a Studio API path, e.g. "/2.1/cms/linear_channels/1741/schedule?from=...". Signs in again once if the token expired.
 export async function frequencyGet<T>(path: string): Promise<T> {
+  return frequencyRequest<T>("GET", path);
+}
+
+// POST a JSON body, e.g. the CMS video search the Ingest Tracker uses ("/2.1/cms/videos/search?...").
+export async function frequencyPost<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+  return frequencyRequest<T>("POST", path, body, headers);
+}
+
+async function frequencyRequest<T>(method: "GET" | "POST", path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   if (!frequencyConfigured()) throw new Error("Frequency credentials aren't set (FREQUENCY_ACCOUNT_NAME, FREQUENCY_EMAIL, FREQUENCY_PASSWORD).");
   for (let attempt = 0; attempt < 2; attempt++) {
     const s = await getSession(attempt > 0);
     const res = await fetch(`${API}${path}`, {
-      headers: { "Content-Type": "application/json", "X-Frequency-Auth": s.access, "X-Frequency-DeviceId": s.deviceId, "X-Frequency-Account": ACCOUNT_ID },
+      method,
+      headers: { "Content-Type": "application/json", "X-Frequency-Auth": s.access, "X-Frequency-DeviceId": s.deviceId, "X-Frequency-Account": ACCOUNT_ID, ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
     if (res.status === 401 && attempt === 0) continue; // expired or revoked token: sign in again
