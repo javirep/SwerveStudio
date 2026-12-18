@@ -46,9 +46,9 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
   const sunday = addDays(monday, 6);
 
   const schedule = await getWeekSchedule(slug, monday);
-  const epgFrom = etDate(schedule.epg.from);
-  // Days we have data for: the public file, plus earlier days when Studio's API answered.
-  const available = { from: schedule.past === "studio" ? monday : epgFrom, to: etDate(schedule.epg.to) };
+  // Days with schedule data: up to the last program scheduled (none when Studio's API didn't answer).
+  const lastDay = schedule.scheduledTo ? etDate(schedule.scheduledTo) : null;
+  const available = schedule.status === "ok" ? { from: monday, to: lastDay && lastDay < sunday ? lastDay : sunday } : { from: monday, to: addDays(monday, -1) };
   const week = schedule.airings;
   const [recent, protocol] = await Promise.all([
     recentChannelTitles(slug, week, sunday),
@@ -65,28 +65,28 @@ async function ChannelWeek({ params, searchParams }: { params: Promise<{ channel
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {prev >= earliest && (schedule.past === "studio" || addDays(prev, 6) >= epgFrom) ? <WeekLink href={`${base}?week=${prev}`} className={navCls} aria-label="Previous week">←</WeekLink> : <span className={offCls}>←</span>}
+          {prev >= earliest ? <WeekLink href={`${base}?week=${prev}`} className={navCls} aria-label="Previous week">←</WeekLink> : <span className={offCls}>←</span>}
           <h2 className="min-w-44 text-center text-sm font-semibold">{fmt(monday)} – {fmt(sunday)}</h2>
-          {next <= available.to ? <WeekLink href={`${base}?week=${next}`} className={navCls} aria-label="Next week">→</WeekLink> : <span className={offCls}>→</span>}
+          {(lastDay && next <= lastDay) || next <= thisWeek ? <WeekLink href={`${base}?week=${next}`} className={navCls} aria-label="Next week">→</WeekLink> : <span className={offCls}>→</span>}
           {monday !== thisWeek && <WeekLink href={base} className="text-sm text-muted hover:text-accent">This week</WeekLink>}
           <ShowFilter airings={week} />
         </div>
         <p className="text-xs text-muted">
-          Eastern Time · Frequency schedule as of {new Date(schedule.epg.fetchedAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET
+          Eastern Time · Frequency Studio schedule as of {new Date(schedule.fetchedAt).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET
         </p>
       </div>
-      {schedule.past === "not-configured" && (
-        <p className="rounded-md bg-amber-400/15 px-3 py-2 text-sm">Days before {epgFrom} need the Frequency login (FREQUENCY_* environment variables), which isn&apos;t set here.</p>
+      {schedule.status === "not-configured" && (
+        <p className="rounded-md bg-amber-400/15 px-3 py-2 text-sm">The schedule needs the Frequency login (FREQUENCY_* environment variables), which isn&apos;t set here.</p>
       )}
-      {schedule.past === "error" && (
-        <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">Couldn&apos;t load the days before {epgFrom} from Frequency Studio: {schedule.pastError}</p>
+      {schedule.status === "error" && (
+        <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">Couldn&apos;t load the schedule from Frequency Studio: {schedule.error}</p>
       )}
-      {schedule.past === "studio" && week.length === 0 && (
+      {schedule.status === "ok" && week.length === 0 && (
         <p className="rounded-md bg-subtle px-3 py-2 text-sm text-muted">Frequency has nothing scheduled on this channel this week.</p>
       )}
       <p className="text-xs text-muted">
         Age = air date − release date (Titles Tracker, or Frequency&apos;s publish date for videos not in the tracker yet).
-        Past days come from Frequency Studio; upcoming days from Frequency&apos;s public schedule.
+        The schedule comes live from Frequency Studio, so changes made there show on reload.
         &ldquo;Channel licensor&rdquo; is {CHANNELS[slug].primaryLicensor}. Hover a program for details; programs in the tracker open their title.
       </p>
       <FilteredSchedule airings={week} recent={recent} monday={monday} available={available} now={now} protocol={protocol} today={etDate(now)} slug={slug} />

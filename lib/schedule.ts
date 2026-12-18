@@ -8,19 +8,15 @@ export * from "./schedule-time";
 
 // Linear channel schedules from Frequency, with each airing colored by how fresh it is.
 //
-// Sources:
-// - Frequency's public EPG file per channel (no login): https://static.frequency.com/studio/epg/<id>.json.
-//   It holds about 15 days, starting shortly before now; Frequency caches it for up to 30 minutes.
-// - For anything before that, Frequency Studio's schedule API (lib/frequency.ts, needs the FREQUENCY_* login).
+// Source: Frequency Studio's schedule API (lib/frequency.ts, needs the FREQUENCY_* login), so changes made in
+// Studio show up at once. (Frequency's public EPG file, static.frequency.com/studio/epg/<id>.json, lags up to an hour.)
 // Release date and licensor come from the tracker (videoIdPartner = Title GUID); for videos not in the
-// tracker yet, the release date is Frequency's publish date and the licensor comes from the series name.
+// tracker yet, the release date is the video's publish date in Studio and the licensor comes from the series name.
 
-
-
-type EpgItem = {
+type ScheduleItem = {
   start: string; end: string; programType: string; title: string; titleInternal?: string | null;
   videoIdPartner?: string | null; series?: string | null; season?: number | null; episode?: number | null;
-  videoPublishDate?: string | null; more?: { qualifiers?: string[] } | null; videoId?: string | null;
+  videoId?: string | null;
 };
 
 // An item from Studio's schedule API (GET /2.1/cms/linear_channels/<id>/schedule), only the fields used here.
@@ -32,12 +28,11 @@ type StudioItem = {
 };
 
 const num = (v: string | null | undefined) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
-function fromStudio(x: StudioItem, publishDates: Map<string, string>): EpgItem {
+function fromStudio(x: StudioItem): ScheduleItem {
   return {
     start: x.start_time, end: x.end_time, programType: x.type_of_program, title: x.title_override || x.title || "",
     titleInternal: x.internal_title, videoIdPartner: x.video_source_id, series: x.series?.title ?? null,
-    season: num(x.season?.season_number), episode: num(x.episode?.episode_number),
-    videoPublishDate: x.video_id ? publishDates.get(x.video_id) ?? null : null, videoId: x.video_id,
+    season: num(x.season?.season_number), episode: num(x.episode?.episode_number), videoId: x.video_id,
   };
 }
 
@@ -59,8 +54,8 @@ export function mondayOf(day: string): string {
 }
 
 // ── Classification ──────────────────────────────────────────────────────────
-function kindOf(x: EpgItem): Airing["kind"] {
-  if (x.programType === "LIVE_STREAM" || x.more?.qualifiers?.includes("Live")) return "live";
+function kindOf(x: ScheduleItem): Airing["kind"] {
+  if (x.programType === "LIVE_STREAM") return "live";
   // Slots that a live show or a new episode fills: "Premiere Placeholder", "Hot Topics - LIVE backup", ...
   if (/placeholder|backup/i.test(x.titleInternal ?? "")) return "premiere";
   return "vod";
@@ -75,66 +70,51 @@ export function ageClass(kind: Airing["kind"], ageDays: number | null, primary: 
 }
 
 // ── Data ────────────────────────────────────────────────────────────────────
-export const WEEKS_BACK = 26; // how far back the week arrows go (Studio API)
+export const WEEKS_BACK = 26; // how far back the week arrows go
 
 export type WeekSchedule = {
+  // "ok" = loaded from Studio's API, "not-configured" = no Frequency login set, "error" = Studio's API failed.
+  status: "ok" | "not-configured" | "error";
+  error?: string;
   airings: Airing[];
-  epg: { from: string; to: string; fetchedAt: string }; // what the public file covers
-  // Days before the public file: "studio" = loaded from Studio's API, "not-configured" = no Frequency login set,
-  // "error" = Studio's API failed (message in pastError), "not-needed" = the week is all in the public file.
-  past: "studio" | "not-configured" | "error" | "not-needed";
-  pastError?: string;
+  scheduledTo: string | null; // end of the last program scheduled from this week on (null: nothing scheduled)
+  fetchedAt: string;
 };
 
 export async function getWeekSchedule(slug: ChannelSlug, monday: string): Promise<WeekSchedule> {
   await requireUser();
   const channel = CHANNELS[slug];
-  const res = await fetch(`https://static.frequency.com/studio/epg/${channel.frequencyId}.json`, { signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`Frequency's schedule for ${channel.name} didn't load (HTTP ${res.status}).`);
-  const body = (await res.json()) as { schedule?: EpgItem[]; output?: { start?: string; end?: string; query?: string } };
-  const epgItems = (body.schedule ?? []).filter((x) => x.start && x.end).sort((a, b) => a.start.localeCompare(b.start));
-  const epgFrom = epgItems[0]?.start ?? new Date().toISOString();
-  const epg = { from: epgFrom, to: epgItems.at(-1)?.end ?? epgFrom, fetchedAt: body.output?.query ?? new Date().toISOString() };
+  const fetchedAt = new Date().toISOString();
+  if (!frequencyConfigured()) return { status: "not-configured", airings: [], scheduledTo: null, fetchedAt };
 
   const weekStart = etMidnightUtc(monday), weekEnd = etMidnightUtc(addDays(monday, 7));
-  const inWeek = (x: EpgItem) => Date.parse(x.start) < weekEnd.getTime() && Date.parse(x.end) > weekStart.getTime();
-  const items = epgItems.filter(inWeek);
-
-  // Days before the public file: Studio's schedule API.
-  let past: WeekSchedule["past"] = "not-needed";
-  let pastError: string | undefined;
-  if (weekStart.getTime() < Date.parse(epgFrom)) {
-    if (!frequencyConfigured()) past = "not-configured";
-    else {
-      try {
-        const to = new Date(Math.min(weekEnd.getTime(), Date.parse(epgFrom)));
-        const from = new Date(weekStart.getTime() - 6 * 3600_000); // catch a program running past midnight
-        const data = await frequencyGet<{ schedules?: StudioItem[] }>(
-          `/2.1/cms/linear_channels/${channel.frequencyId}/schedule?from=${apiTime(from)}&to=${apiTime(to)}`,
-        );
-        const publishDates = new Map(epgItems.filter((x) => x.videoId && x.videoPublishDate).map((x) => [x.videoId!, x.videoPublishDate!]));
-        const older = (data.schedules ?? []).map((x) => fromStudio(x, publishDates)).filter((x) => x.start < epgFrom && inWeek(x));
-        items.unshift(...older.sort((a, b) => a.start.localeCompare(b.start)));
-        past = "studio";
-      } catch (e) {
-        past = "error";
-        pastError = e instanceof Error ? e.message : String(e);
-        console.error("Frequency Studio schedule:", pastError);
-      }
-    }
+  const inWeek = (x: ScheduleItem) => Date.parse(x.start) < weekEnd.getTime() && Date.parse(x.end) > weekStart.getTime();
+  try {
+    const from = new Date(weekStart.getTime() - 6 * 3600_000); // catch a program running past midnight
+    const to = new Date(weekEnd.getTime() + 24 * 3600_000); // a day more, to know whether next week has anything
+    const data = await frequencyGet<{ schedules?: StudioItem[] }>(
+      `/2.1/cms/linear_channels/${channel.frequencyId}/schedule?from=${apiTime(from)}&to=${apiTime(to)}`,
+    );
+    const all = (data.schedules ?? []).map(fromStudio).filter((x) => x.start && x.end).sort((a, b) => a.start.localeCompare(b.start));
+    const scheduledTo = all.reduce<string | null>((m, x) => (!m || x.end > m ? x.end : m), null);
+    const airings = await enrich(withoutBackups(all.filter(inWeek)), channel.primaryLicensor);
+    return { status: "ok", airings, scheduledTo, fetchedAt };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("Frequency Studio schedule:", error);
+    return { status: "error", error, airings: [], scheduledTo: null, fetchedAt };
   }
-  return { airings: await enrich(withoutBackups(items), channel.primaryLicensor), epg, past, pastError };
 }
 
 // Live shows have a VOD backup in their slot ("Hot Topics - LIVE backup") that plays until the stream starts.
 // When the live stream is scheduled, the backup is hidden and the live block covers the whole slot.
 // Without a live stream (e.g. upcoming days), the backup stays: it stands for the live slot.
-const isBackup = (x: EpgItem) => x.programType !== "LIVE_STREAM" && /backup/i.test(x.titleInternal ?? "");
-export function withoutBackups(items: EpgItem[]): EpgItem[] {
+const isBackup = (x: ScheduleItem) => x.programType !== "LIVE_STREAM" && /backup/i.test(x.titleInternal ?? "");
+export function withoutBackups(items: ScheduleItem[]): ScheduleItem[] {
   const MINUTE = 60_000;
   const live = items.filter((x) => kindOf(x) === "live").map((x) => ({ ...x }));
   const liveSet = new Map(items.filter((x) => kindOf(x) === "live").map((x, i) => [x, live[i]]));
-  const out: EpgItem[] = [];
+  const out: ScheduleItem[] = [];
   for (const x of items) {
     if (isBackup(x)) {
       const bStart = Date.parse(x.start), bEnd = Date.parse(x.end);
@@ -151,12 +131,14 @@ export function withoutBackups(items: EpgItem[]): EpgItem[] {
 }
 
 // Adds tracker data (release date, licensor) and the age color to each scheduled item.
-async function enrich(items: EpgItem[], primaryLicensor: string): Promise<Airing[]> {
+async function enrich(items: ScheduleItem[], primaryLicensor: string): Promise<Airing[]> {
   const tracker = await trackerInfo(items);
-  const trackerTitle = (x: EpgItem) => {
+  const trackerTitle = (x: ScheduleItem) => {
     const guid = x.videoIdPartner && UUID.test(x.videoIdPartner) ? x.videoIdPartner.toLowerCase() : null;
     return guid ? { guid, t: tracker.titles.get(guid) } : { guid, t: undefined };
   };
+  // Studio's publish date, for videos without a release date in the tracker.
+  const published = await publishDates(items.filter((x) => kindOf(x) === "vod" && !trackerTitle(x).t?.releaseDate).map((x) => x.videoId));
   // Licensor of each Frequency series, from its episodes that are in the tracker (for episodes that aren't yet).
   const seriesFromEpisodes = new Map<string, string>();
   for (const x of items) {
@@ -170,7 +152,7 @@ async function enrich(items: EpgItem[], primaryLicensor: string): Promise<Airing
     const series = x.series?.trim() || null;
     const key = series?.toLowerCase();
     const licensor = t?.licensor ?? (key ? seriesFromEpisodes.get(key) ?? tracker.seriesLicensor.get(key) ?? null : null);
-    const releaseDate = t?.releaseDate ?? (kind === "vod" ? x.videoPublishDate?.slice(0, 10) ?? null : null);
+    const releaseDate = t?.releaseDate ?? (kind === "vod" && x.videoId ? published.get(x.videoId) ?? null : null);
     const ageDays = releaseDate ? Math.max(0, daysBetween(releaseDate, etDate(x.start))) : null;
     const primary = licensor?.toLowerCase() === primaryLicensor.toLowerCase();
     return {
@@ -179,6 +161,31 @@ async function enrich(items: EpgItem[], primaryLicensor: string): Promise<Airing
       licensor, ageDays, ageClass: ageClass(kind, ageDays, primary), titleId: t ? guid : null,
     };
   });
+}
+
+// Publish dates (YYYY-MM-DD) of Studio videos, by video id. One request per video, a few at a time; kept in this
+// server's memory for 6 hours, so a week's page usually needs none. A video that fails to load has no date.
+const PUBLISH_TTL = 6 * 3600_000;
+const publishCache = new Map<string, { date: string | null; at: number }>();
+async function publishDates(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const now = Date.now();
+  const todo = [...new Set(ids.filter((id): id is string => !!id))].filter((id) => !(now - (publishCache.get(id)?.at ?? 0) < PUBLISH_TTL));
+  for (let i = 0; i < todo.length; i += 8) {
+    await Promise.all(todo.slice(i, i + 8).map(async (id) => {
+      try {
+        const r = await frequencyGet<{ video?: { date_publish?: string | null } }>(`/2.1/cms/videos/${id}`);
+        publishCache.set(id, { date: r.video?.date_publish?.slice(0, 10) ?? null, at: now });
+      } catch (e) {
+        console.error(`Frequency Studio video ${id}:`, e instanceof Error ? e.message : e);
+      }
+    }));
+  }
+  const out = new Map<string, string>();
+  for (const id of ids) {
+    const d = id ? publishCache.get(id)?.date : null;
+    if (id && d) out.set(id, d);
+  }
+  return out;
 }
 
 // Series names differ a little between Frequency and the tracker ("Receipts by Catherine Rampell" vs
@@ -190,7 +197,7 @@ export function seriesPattern(name: string): string {
 }
 
 // Release date and licensor of the scheduled videos that are in the tracker, and licensors by series name.
-async function trackerInfo(items: EpgItem[]) {
+async function trackerInfo(items: ScheduleItem[]) {
   const guids = [...new Set(items.map((x) => x.videoIdPartner?.toLowerCase()).filter((g): g is string => !!g && UUID.test(g)))];
   const seriesNames = [...new Set(items.map((x) => x.series?.trim()).filter((s): s is string => !!s))];
 

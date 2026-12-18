@@ -1,7 +1,7 @@
 import "server-only";
 
-// Frequency Studio's API (the logged-in one Studio itself uses), for data the public EPG file doesn't have,
-// such as past schedules. Signs in with FREQUENCY_ACCOUNT_NAME / FREQUENCY_EMAIL / FREQUENCY_PASSWORD
+// Frequency Studio's API (the logged-in one Studio itself uses): linear schedules, videos and programs.
+// Signs in with FREQUENCY_ACCOUNT_NAME / FREQUENCY_EMAIL / FREQUENCY_PASSWORD
 // (.env locally, Vercel env vars live). Tokens stay in this server's memory; never log or return them.
 
 const API = "https://prd-freq.frequency.com/api";
